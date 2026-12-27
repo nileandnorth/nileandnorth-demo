@@ -129,6 +129,10 @@
     heroVideo.setAttribute('playsinline', '');
     heroVideo.setAttribute('webkit-playsinline', '');
 
+    /* The poster has to be the photograph this breakpoint actually shows, otherwise a
+       revealed-but-not-yet-painting video displays a wrongly cropped poster. */
+    heroVideo.setAttribute('poster', wide.matches ? 'img/hero-1600.webp' : 'img/hero-m-941.webp');
+
     sizeHeroVideo();
 
     heroVideo.addEventListener('loadeddata', function () {
