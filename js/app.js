@@ -40,7 +40,6 @@
   var bar = document.getElementById('bar');
   var heroMedia = document.querySelector('[data-parallax="hero"]');
   var heroTitle = document.querySelector('[data-hero-title]');
-  var heroBottle = document.querySelector('[data-parallax="bottle"]');
   var originImg = document.querySelector('[data-parallax="origin"]');
   var bandImg = document.querySelector('[data-parallax="band"]');
   var pin = document.querySelector('[data-pin]');
@@ -83,10 +82,6 @@
 
       if (heroMedia) {
         heroMedia.style.transform = 'translate3d(0,' + (heroP * 70) + 'px,0) scale(' + (1 + heroP * 0.05) + ')';
-      }
-
-      if (heroBottle) {
-        heroBottle.style.transform = 'translate3d(0,' + (heroP * -34) + 'px,0) scale(' + (1 - heroP * 0.03) + ')';
       }
 
       if (heroTitle) {
