@@ -35,6 +35,94 @@
 
   var wordEls = statement ? Array.prototype.slice.call(statement.querySelectorAll('.w')) : [];
 
+  /* ------------------------------------------------------------ hero water */
+
+  var heroVideo = document.getElementById('hero-video');
+  var heroEl = document.querySelector('[data-parallax="hero"]');
+  var heroImg = heroEl ? heroEl.querySelector('img') : null;
+  var heroVideoReady = false;
+  var heroVideoWanted = false;
+
+  var slowNet = (function () {
+    var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (!c) return false;
+    var t = c.effectiveType || '';
+    return !!(c.saveData || t === 'slow-2g' || t === '2g' || t === '3g');
+  })();
+
+  /* The clip was generated from the middle 74% of the hero photograph, so it is
+     mapped onto exactly that part of the photograph and fades in over it. */
+  var VID_X0 = 0.13;
+  var VID_X1 = 0.87;
+
+  function sizeHeroVideo() {
+    if (!heroVideo || !heroImg || !heroEl) return;
+    var iw = heroImg.naturalWidth || 1916;
+    var ih = heroImg.naturalHeight || 821;
+    var cw = heroEl.clientWidth;
+    var ch = heroEl.clientHeight;
+    if (!cw || !ch) return;
+    var s = Math.max(cw / iw, ch / ih);
+    var dw = iw * s;
+    var dh = ih * s;
+    var ox = (cw - dw) * 0.5;
+    var oy = (ch - dh) * 0.55;
+    heroVideo.style.left = (ox + dw * VID_X0) + 'px';
+    heroVideo.style.top = oy + 'px';
+    heroVideo.style.width = (dw * (VID_X1 - VID_X0)) + 'px';
+    heroVideo.style.height = dh + 'px';
+  }
+
+  function startHeroVideo() {
+    if (!heroVideo || heroVideoWanted) return;
+    var sources = [
+      { src: 'vid/hero-water.webm', type: 'video/webm' },
+      { src: 'vid/hero-water.mp4', type: 'video/mp4' }
+    ];
+    var pick = null;
+    for (var i = 0; i < sources.length; i++) {
+      if (heroVideo.canPlayType(sources[i].type)) { pick = sources[i].src; break; }
+    }
+    if (!pick) return;
+
+    heroVideoWanted = true;
+    sizeHeroVideo();
+
+    heroVideo.addEventListener('loadeddata', function () {
+      sizeHeroVideo();
+      heroVideoReady = true;
+      var p = heroVideo.play();
+      if (p && p.catch) p.catch(function () {});
+    });
+
+    heroVideo.addEventListener('playing', function () {
+      heroVideo.classList.add('is-on');
+    });
+
+    heroVideo.addEventListener('error', function () {
+      heroVideo.classList.remove('is-on');
+    });
+
+    heroVideo.src = pick;
+    heroVideo.load();
+  }
+
+  if (heroVideo && heroImg && !reduce && !slowNet &&
+      window.matchMedia('(min-width: 720px)').matches) {
+    if (heroImg.complete) startHeroVideo();
+    else heroImg.addEventListener('load', startHeroVideo);
+  }
+
+  window.addEventListener('resize', function () {
+    if (heroVideoWanted) sizeHeroVideo();
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (!heroVideo || !heroVideoReady) return;
+    if (document.hidden) heroVideo.pause();
+    else { var p = heroVideo.play(); if (p && p.catch) p.catch(function () {}); }
+  });
+
   /* ------------------------------------------------------------ scroll loop */
 
   var bar = document.getElementById('bar');
@@ -82,6 +170,14 @@
 
       if (heroMedia) {
         heroMedia.style.transform = 'translate3d(0,' + (heroP * 70) + 'px,0) scale(' + (1 + heroP * 0.05) + ')';
+      }
+
+      if (heroVideoWanted && heroVideo) {
+        heroVideo.style.transform = 'translate3d(0,' + (heroP * -34) + 'px,0) scale(' + (1 + heroP * 0.045) + ')';
+        if (heroVideoReady) {
+          if (heroP > 0.92) { if (!heroVideo.paused) heroVideo.pause(); }
+          else if (heroVideo.paused) { var vp = heroVideo.play(); if (vp && vp.catch) vp.catch(function () {}); }
+        }
       }
 
       if (heroTitle) {
