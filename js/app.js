@@ -1,0 +1,152 @@
+/* ==========================================================================
+   HVELDA — interaction
+   Vanilla. One scroll loop. No observers, no libraries. No dependencies.
+   ========================================================================== */
+
+(function () {
+  'use strict';
+
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var docEl = document.documentElement;
+
+  /* ---------------------------------------------------------------- reveal */
+
+  var revealables = Array.prototype.slice.call(document.querySelectorAll('[data-reveal]'));
+
+  if (reduce) revealables.forEach(function (el) { el.classList.add('is-in'); });
+
+  /* -------------------------------------------------------- word statement */
+
+  var statement = document.querySelector('[data-words]');
+
+  if (statement) {
+    var para = statement.querySelector('p');
+    var words = para.textContent.trim().split(/\s+/);
+    para.textContent = '';
+
+    words.forEach(function (word, i) {
+      var span = document.createElement('span');
+      span.className = 'w';
+      span.textContent = word;
+      para.appendChild(span);
+      if (i < words.length - 1) para.appendChild(document.createTextNode(' '));
+    });
+  }
+
+  var wordEls = statement ? Array.prototype.slice.call(statement.querySelectorAll('.w')) : [];
+
+  /* ------------------------------------------------------------ scroll loop */
+
+  var bar = document.getElementById('bar');
+  var heroMedia = document.querySelector('[data-parallax="hero"]');
+  var heroTitle = document.querySelector('[data-hero-title]');
+  var originImg = document.querySelector('[data-parallax="origin"]');
+  var bandImg = document.querySelector('[data-parallax="band"]');
+  var pin = document.querySelector('[data-pin]');
+  var pinMedia = document.querySelector('[data-pin-media]');
+  var pinText = Array.prototype.slice.call(document.querySelectorAll('[data-pin-text]'));
+
+  var ticking = false;
+
+  function clamp(n, min, max) { return n < min ? min : (n > max ? max : n); }
+
+  function viewportProgress(el) {
+    var rect = el.getBoundingClientRect();
+    var vh = window.innerHeight;
+    var total = rect.height + vh;
+    return clamp((vh - rect.top) / total, 0, 1);
+  }
+
+  function update() {
+    ticking = false;
+
+    var y = window.pageYOffset || docEl.scrollTop;
+    var vh = window.innerHeight;
+
+    if (!reduce) {
+      for (var r = 0; r < revealables.length; r++) {
+        var rel = revealables[r];
+        if (rel.classList.contains('is-in')) continue;
+        var rrect = rel.getBoundingClientRect();
+        if (rrect.top < vh * 0.88 && rrect.bottom > 0) rel.classList.add('is-in');
+      }
+    }
+
+    if (bar) {
+      var max = (docEl.scrollHeight - vh) || 1;
+      bar.style.transform = 'scaleX(' + clamp(y / max, 0, 1) + ')';
+    }
+
+    if (!reduce) {
+      var heroP = clamp(y / vh, 0, 1);
+
+      if (heroMedia) {
+        heroMedia.style.transform = 'translate3d(0,' + (heroP * 70) + 'px,0) scale(' + (1 + heroP * 0.05) + ')';
+      }
+
+      if (heroTitle) {
+        heroTitle.style.transform = 'translate3d(0,' + (heroP * -26) + 'px,0)';
+        heroTitle.style.opacity = String(clamp(1 - heroP * 1.15, 0, 1));
+      }
+
+      if (originImg) {
+        var op = viewportProgress(originImg.parentNode);
+        originImg.style.transform = 'scale(' + (1.18 - op * 0.16) + ') translate3d(0,' + ((0.5 - op) * 22) + 'px,0)';
+      }
+
+      if (bandImg) {
+        var bp = viewportProgress(bandImg.parentNode);
+        bandImg.style.transform = 'scale(1.14) translate3d(0,' + ((0.5 - bp) * 34) + 'px,0)';
+      }
+
+      if (wordEls.length) {
+        var wp = viewportProgress(statement);
+        var lit = Math.round(clamp((wp - 0.18) / 0.52, 0, 1) * wordEls.length);
+        for (var i = 0; i < wordEls.length; i++) {
+          wordEls[i].classList.toggle('on', i < lit);
+        }
+      }
+
+      if (pin && pinMedia) {
+        var rect = pin.getBoundingClientRect();
+        var span = rect.height - vh;
+        var pp = clamp(-rect.top / (span || 1), 0, 1);
+
+        pinMedia.style.transform = 'scale(' + (1.16 - pp * 0.16) + ') translate3d(0,' + (pp * -14) + 'px,0)';
+        pinMedia.style.opacity = String(0.72 + pp * 0.28);
+
+        pinText.forEach(function (el, idx) {
+          var local = clamp((pp - 0.06 - idx * 0.05) / 0.3, 0, 1);
+          el.style.opacity = String(local);
+          el.style.transform = 'translate3d(0,' + ((1 - local) * 18) + 'px,0)';
+        });
+      }
+    }
+  }
+
+  function onScroll() {
+    if (!ticking) {
+      ticking = true;
+      window.requestAnimationFrame(update);
+    }
+  }
+
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll);
+  window.addEventListener('load', update);
+  update();
+
+  /* -------------------------------------------------- anchor scroll offset */
+
+  document.querySelectorAll('a[href^="#"]').forEach(function (link) {
+    link.addEventListener('click', function (e) {
+      var id = link.getAttribute('href');
+      if (id.length < 2) return;
+      var target = document.querySelector(id);
+      if (!target) return;
+      e.preventDefault();
+      target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+      history.replaceState(null, '', id);
+    });
+  });
+})();
