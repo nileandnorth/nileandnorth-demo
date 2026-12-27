@@ -42,6 +42,7 @@
   var heroImg = heroEl ? heroEl.querySelector('img') : null;
   var heroVideoReady = false;
   var heroVideoWanted = false;
+  var wide = window.matchMedia('(min-width: 720px)');
 
   var slowNet = (function () {
     var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
@@ -50,13 +51,32 @@
     return !!(c.saveData || t === 'slow-2g' || t === '2g' || t === '3g');
   })();
 
-  /* The clip was generated from the middle 74% of the hero photograph, so it is
-     mapped onto exactly that part of the photograph and fades in over it. */
+  var CLIPS = {
+    wide: [
+      { src: 'vid/hero-water.webm', type: 'video/webm' },
+      { src: 'vid/hero-water.mp4', type: 'video/mp4' }
+    ],
+    narrow: [
+      { src: 'vid/hero-water-m.webm', type: 'video/webm' },
+      { src: 'vid/hero-water-m.mp4', type: 'video/mp4' }
+    ]
+  };
+
+  /* The wide clip was generated from the middle 74% of the wide photograph, so it is
+     mapped onto exactly that part of it. The narrow clip was generated from the whole
+     portrait photograph, so it covers the frame exactly as the image does. */
   var VID_X0 = 0.13;
   var VID_X1 = 0.87;
 
   function sizeHeroVideo() {
     if (!heroVideo || !heroImg || !heroEl) return;
+    if (!wide.matches) {
+      heroVideo.style.left = '';
+      heroVideo.style.top = '';
+      heroVideo.style.width = '';
+      heroVideo.style.height = '';
+      return;
+    }
     var iw = heroImg.naturalWidth || 1916;
     var ih = heroImg.naturalHeight || 821;
     var cw = heroEl.clientWidth;
@@ -75,10 +95,7 @@
 
   function startHeroVideo() {
     if (!heroVideo || heroVideoWanted) return;
-    var sources = [
-      { src: 'vid/hero-water.webm', type: 'video/webm' },
-      { src: 'vid/hero-water.mp4', type: 'video/mp4' }
-    ];
+    var sources = wide.matches ? CLIPS.wide : CLIPS.narrow;
     var pick = null;
     for (var i = 0; i < sources.length; i++) {
       if (heroVideo.canPlayType(sources[i].type)) { pick = sources[i].src; break; }
@@ -107,8 +124,7 @@
     heroVideo.load();
   }
 
-  if (heroVideo && heroImg && !reduce && !slowNet &&
-      window.matchMedia('(min-width: 720px)').matches) {
+  if (heroVideo && heroImg && !reduce && !slowNet) {
     if (heroImg.complete) startHeroVideo();
     else heroImg.addEventListener('load', startHeroVideo);
   }
