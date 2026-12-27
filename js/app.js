@@ -44,21 +44,18 @@
   var heroVideoWanted = false;
   var wide = window.matchMedia('(min-width: 720px)');
 
-  var slowNet = (function () {
-    var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-    if (!c) return false;
-    var t = c.effectiveType || '';
-    return !!(c.saveData || t === 'slow-2g' || t === '2g' || t === '3g');
-  })();
+  /* No connection gate: the clips total under 400 KB on phones, less than most hero
+     photographs. Only a reduced-motion preference keeps the still. */
 
+  /* H.264 first: iOS Safari is unreliable with VP9. Webm stays as the second source. */
   var CLIPS = {
     wide: [
-      { src: 'vid/hero-water.webm', type: 'video/webm' },
-      { src: 'vid/hero-water.mp4', type: 'video/mp4' }
+      { src: 'vid/hero-water.mp4', type: 'video/mp4' },
+      { src: 'vid/hero-water.webm', type: 'video/webm' }
     ],
     narrow: [
-      { src: 'vid/hero-water-m.webm', type: 'video/webm' },
-      { src: 'vid/hero-water-m.mp4', type: 'video/mp4' }
+      { src: 'vid/hero-water-m.mp4', type: 'video/mp4' },
+      { src: 'vid/hero-water-m.webm', type: 'video/webm' }
     ]
   };
 
@@ -93,6 +90,25 @@
     heroVideo.style.height = dh + 'px';
   }
 
+  function nudgeHeroVideo() {
+    if (!heroVideo || !heroVideoWanted) return;
+    var p = heroVideo.play();
+    if (p && p.then) {
+      p.then(function () {
+        heroVideo.classList.add('is-on');
+        heroVideo.classList.remove('is-still');
+      }).catch(function () {
+        /* Autoplay refused: iOS Low Power Mode, Android Data Saver. The first frame is
+           the photograph itself, so show that rather than nothing, drift it slowly and
+           try again on the first touch or scroll. */
+        if (heroVideo.readyState >= 2) {
+          heroVideo.classList.add('is-on', 'is-still');
+          retryOnGesture();
+        }
+      });
+    }
+  }
+
   function startHeroVideo() {
     if (!heroVideo || heroVideoWanted) return;
     var sources = wide.matches ? CLIPS.wide : CLIPS.narrow;
@@ -103,28 +119,62 @@
     if (!pick) return;
 
     heroVideoWanted = true;
+
+    /* Belt and braces: the attributes are in the markup, these are the properties. */
+    heroVideo.muted = true;
+    heroVideo.defaultMuted = true;
+    heroVideo.loop = true;
+    heroVideo.playsInline = true;
+    heroVideo.setAttribute('muted', '');
+    heroVideo.setAttribute('playsinline', '');
+    heroVideo.setAttribute('webkit-playsinline', '');
+
     sizeHeroVideo();
 
     heroVideo.addEventListener('loadeddata', function () {
       sizeHeroVideo();
       heroVideoReady = true;
-      var p = heroVideo.play();
-      if (p && p.catch) p.catch(function () {});
+      nudgeHeroVideo();
     });
 
     heroVideo.addEventListener('playing', function () {
       heroVideo.classList.add('is-on');
+      heroVideo.classList.remove('is-still');
     });
 
     heroVideo.addEventListener('error', function () {
       heroVideo.classList.remove('is-on');
+      if (heroEl) heroEl.classList.add('is-fallback');
     });
 
     heroVideo.src = pick;
     heroVideo.load();
+
+    /* If a frame has not arrived shortly, the photograph keeps the hero alive with a
+       slow drift instead of sitting there dead. */
+    window.setTimeout(function () {
+      if (!heroVideoReady && heroEl) heroEl.classList.add('is-fallback');
+    }, 1500);
   }
 
-  if (heroVideo && heroImg && !reduce && !slowNet) {
+  function retryOnGesture() {
+    var done = false;
+    function go() {
+      if (done) return;
+      done = true;
+      nudgeHeroVideo();
+      document.removeEventListener('touchstart', go);
+      document.removeEventListener('touchend', go);
+      document.removeEventListener('click', go);
+      document.removeEventListener('scroll', go);
+    }
+    document.addEventListener('touchstart', go, { passive: true });
+    document.addEventListener('touchend', go, { passive: true });
+    document.addEventListener('click', go);
+    document.addEventListener('scroll', go, { passive: true });
+  }
+
+  if (heroVideo && heroImg && !reduce) {
     if (heroImg.complete) startHeroVideo();
     else heroImg.addEventListener('load', startHeroVideo);
   }
