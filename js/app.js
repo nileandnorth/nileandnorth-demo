@@ -43,6 +43,17 @@
   var heroDefs = document.querySelector('.hero__defs');
   var rippleNoise = [document.getElementById('waterNoiseM'), document.getElementById('waterNoiseW')].filter(Boolean);
   var rippleBase = [[0.0075, 0.013, 0.0115, 0.0185], [0.0042, 0.0085, 0.0068, 0.0125]];
+
+  /* Strength ladder for the blind test: ?strength=1.6 scales the displacement only.
+     No parameter means 1.0, which is what the live hero serves. */
+  var strengthMatch = /[?&]strength=([0-9]*\.?[0-9]+)/.exec(window.location.search);
+  var strength = strengthMatch ? Math.min(3, Math.max(0.4, parseFloat(strengthMatch[1]) || 1)) : 1;
+  var rippleMaps = [document.querySelector('#waterRippleM feDisplacementMap'),
+                    document.querySelector('#waterRippleW feDisplacementMap')];
+  var rippleScales = [24, 26];
+  for (var rm = 0; rm < rippleMaps.length; rm++) {
+    if (rippleMaps[rm]) rippleMaps[rm].setAttribute('scale', String(Math.round(rippleScales[rm] * strength)));
+  }
   var defsRunning = false;
 
   /* ---------------------------------------------------------------- reveal */
