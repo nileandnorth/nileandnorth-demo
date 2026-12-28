@@ -331,12 +331,13 @@
     if (!reduce) {
       var heroP = clamp(y / vh, 0, 1);
 
-      if (heroEl) {
+      /* Phones get no transform on the hero layer at all: the clip carries the motion,
+         and a transformed ancestor is exactly what breaks video compositing there. */
+      if (heroEl && wide.matches) {
         heroEl.style.transform = 'translate3d(0,' + (heroP * 70) + 'px,0) scale(' + (1 + heroP * 0.05) + ')';
       }
 
       if (heroVideoWanted && heroVideo) {
-        heroVideo.style.transform = 'translate3d(0,' + (heroP * -34) + 'px,0) scale(' + (1 + heroP * 0.045) + ')';
         if (heroVideoReady && !heroFailed) {
           if (heroP > 0.92) { if (!heroVideo.paused) heroVideo.pause(); }
           else if (heroVideo.paused) nudgeHeroVideo();

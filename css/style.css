@@ -218,11 +218,17 @@ a { color: inherit; text-decoration: none; }
   isolation: isolate;
 }
 
+/* No negative z-index anywhere in the hero: on Android Chrome a video inside a
+   negatively stacked, transformed, will-change'd container can composite into a layer
+   that plays with no pixels painted. Plain stacking order instead. */
 .hero__media {
   position: absolute;
   inset: -6% 0 -6% 0;
-  z-index: -2;
-  will-change: transform;
+  z-index: 0;
+}
+
+@media (min-width: 720px) {
+  .hero__media { will-change: transform; }
 }
 
 .hero__media img {
@@ -245,7 +251,7 @@ a { color: inherit; text-decoration: none; }
   opacity: 0;
   transition: opacity 1400ms var(--ease);
   pointer-events: none;
-  will-change: opacity, transform;
+  transform: none;
 }
 
 .hero__video.is-on { opacity: 1; }
@@ -274,7 +280,7 @@ a { color: inherit; text-decoration: none; }
   content: '';
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: 1;
   background:
     radial-gradient(120% 80% at 50% 10%, rgba(8, 9, 10, 0.1) 0%, rgba(8, 9, 10, 0.72) 72%),
     linear-gradient(180deg, rgba(8, 9, 10, 0.75) 0%, rgba(8, 9, 10, 0) 34%, rgba(8, 9, 10, 0.92) 100%);
