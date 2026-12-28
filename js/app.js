@@ -1,11 +1,25 @@
 /* If anything below throws, the page still shows its content and the hero still
    breathes, and the failure is visible rather than silent. */
 (function () {
-  function fail() {
+  var shown = false;
+  function fail(ev) {
+    var msg = (ev && ev.message) || (ev && ev.reason && (ev.reason.message || ev.reason.name)) || 'unknown error';
     var d = document.documentElement;
-    d.className += (d.className ? ' ' : '') + 'js-error';
+    if (d.className.indexOf('js-error') === -1) d.className += ' js-error';
     var m = document.querySelector('[data-parallax="hero"]');
-    if (m) m.className += ' is-fallback';
+    if (m && m.className.indexOf('is-fallback') === -1) m.className += ' is-fallback';
+    if (shown) return;
+    shown = true;
+    try {
+      var b = document.createElement('div');
+      b.setAttribute('role', 'status');
+      b.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147483000;background:#3a0d0d;' +
+        'color:#ffdada;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;padding:8px 10px;' +
+        'white-space:pre-wrap;word-break:break-word';
+      b.textContent = 'HERO SCRIPT ERROR — ' + msg;
+      (document.body || d).appendChild(b);
+      d.setAttribute('data-hero-error', String(msg).slice(0, 200));
+    } catch (e) {}
   }
   window.addEventListener('error', fail);
   window.addEventListener('unhandledrejection', fail);

@@ -116,7 +116,7 @@ window.addEventListener('unhandledrejection', function (e) {
       return r.arrayBuffer();
     }).then(function (b) {
       fetchBytes = b.byteLength;
-      set('fetch', 'status ' + fetchStatus, fetchStatus === 200);
+      set('fetch', 'status ' + fetchStatus, fetchStatus === 200 || fetchStatus === 206);
       set('ctype', fetchType, /video/.test(fetchType));
       set('bytes', fetchBytes + ' bytes', fetchBytes > 1000);
     }).catch(function (e) {
@@ -163,7 +163,7 @@ window.addEventListener('unhandledrejection', function (e) {
     var errors = window.__diag.errors.length;
     if (errors) { verdict.textContent = 'SCRIPT ERROR'; verdict.className = 'bad'; return; }
     if (v.error) { verdict.textContent = 'DECODER (video.error ' + v.error.code + ')'; verdict.className = 'bad'; return; }
-    if (fetchState === 'failed' || (fetchState === 'done' && fetchStatus !== 200)) {
+    if (fetchState === 'failed' || (fetchState === 'done' && fetchStatus !== 200 && fetchStatus !== 206)) {
       verdict.textContent = 'NETWORK BLOCKED'; verdict.className = 'bad'; return;
     }
     if (hasPlayed || v.currentTime > 0.1) { verdict.textContent = 'PLAYING'; verdict.className = 'ok'; return; }
