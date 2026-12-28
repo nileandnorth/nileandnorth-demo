@@ -261,7 +261,7 @@ a { color: inherit; text-decoration: none; }
   --near-start: 62%;
   -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0) var(--near-start), #000 calc(var(--near-start) + 18%));
   mask-image: linear-gradient(to bottom, rgba(0,0,0,0) var(--near-start), #000 calc(var(--near-start) + 18%));
-  animation: heroNear 9s cubic-bezier(0.42, 0, 0.58, 1) infinite alternate;
+  animation: heroNear 11s cubic-bezier(0.42, 0, 0.58, 1) infinite alternate;
 }
 
 @media (min-width: 720px) {
@@ -269,8 +269,8 @@ a { color: inherit; text-decoration: none; }
 }
 
 @keyframes heroNear {
-  from { transform: translate3d(-16px, 5px, 0) scale(1.02); }
-  to   { transform: translate3d(16px, -6px, 0) scale(1.05); }
+  from { transform: translate3d(-20px, 6px, 0) scale(1.02); }
+  to   { transform: translate3d(20px, -7px, 0) scale(1.055); }
 }
 
 /* One slow luminance breath, under five per cent: light moving in the room, not a sweep. */
@@ -279,7 +279,7 @@ a { color: inherit; text-decoration: none; }
   inset: 0;
   pointer-events: none;
   background-image: radial-gradient(78% 58% at 42% 34%,
-    rgba(200, 228, 246, 0.12) 0%,
+    rgba(200, 228, 246, 0.10) 0%,
     rgba(200, 228, 246, 0.045) 42%,
     rgba(200, 228, 246, 0) 72%);
   background-size: 200% 200%;
