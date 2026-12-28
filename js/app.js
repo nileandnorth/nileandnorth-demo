@@ -67,20 +67,17 @@
 
   var heroEl = document.querySelector('[data-parallax="hero"]');
   var heroImg = heroEl ? heroEl.querySelector('img') : null;
-  var layerFar = document.querySelector('[data-layer="far"] .hero__layer-inner');
   var layerNear = document.querySelector('[data-layer="near"] .hero__layer-inner');
-  var layerFarBox = document.querySelector('[data-layer="far"]');
   var layerNearBox = document.querySelector('[data-layer="near"]');
   var wide = window.matchMedia('(min-width: 720px)');
 
   /* Each band is the same photograph, cut by a soft mask and moved at its own rate,
      so the water slides past the bottle instead of the whole frame moving. */
   function paintLayers() {
-    if (!heroImg || !layerFar || !layerNear) return;
+    if (!heroImg || !layerNear) return;
     var src = heroImg.currentSrc || heroImg.src;
     if (!src) return;
     var css = 'url("' + src + '")';
-    if (layerFar.style.backgroundImage !== css) layerFar.style.backgroundImage = css;
     if (layerNear.style.backgroundImage !== css) layerNear.style.backgroundImage = css;
   }
 
@@ -142,8 +139,7 @@
 
       /* Differential scroll: the near water travels furthest, the far band barely
          moves, the bottle (in the base photograph) does not move at all. */
-      if (layerNearBox) layerNearBox.style.transform = 'translate3d(0,' + (heroP * 54) + 'px,0)';
-      if (layerFarBox) layerFarBox.style.transform = 'translate3d(0,' + (heroP * -16) + 'px,0)';
+      if (layerNearBox) layerNearBox.style.transform = 'translate3d(0,' + (heroP * 22) + 'px,0)';
 
       if (heroTitle) {
         heroTitle.style.transform = 'translate3d(0,' + (heroP * -26) + 'px,0)';

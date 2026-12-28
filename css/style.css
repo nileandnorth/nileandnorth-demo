@@ -240,9 +240,9 @@ a { color: inherit; text-decoration: none; }
 }
 
 /* --------------------------------------------------------------------------
-   Hero depth: the photograph is cut into three soft-masked bands that move at
-   different rates, so the water slides past the bottle. No video, no codec,
-   nothing a device can refuse.
+   Hero depth: the water below the waterline is one soft-masked copy of the same
+   photograph, moving slowly under a still frame. The bottle never moves and no
+   moving layer crosses its edge. No video, no codec, nothing a device can refuse.
    -------------------------------------------------------------------------- */
 
 .hero__layer {
@@ -258,79 +258,43 @@ a { color: inherit; text-decoration: none; }
   background-repeat: no-repeat;
   background-position: 50% 55%;
   background-size: cover;
+  --near-start: 62%;
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0) var(--near-start), #000 calc(var(--near-start) + 18%));
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,0) var(--near-start), #000 calc(var(--near-start) + 18%));
+  animation: heroNear 9s cubic-bezier(0.42, 0, 0.58, 1) infinite alternate;
 }
 
-.hero__layer--far .hero__layer-inner {
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 13%, rgba(0,0,0,0) 33%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 13%, rgba(0,0,0,0) 33%);
-  animation: heroFar 24s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
-}
-
-.hero__layer--near .hero__layer-inner {
-  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0) 56%, #000 78%);
-  mask-image: linear-gradient(to bottom, rgba(0,0,0,0) 56%, #000 78%);
-  animation: heroNear 15s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
-}
-
-@keyframes heroFar {
-  from { transform: translate3d(-9px, 0, 0) scale(1.015); }
-  to   { transform: translate3d(9px, -3px, 0) scale(1.015); }
+@media (min-width: 720px) {
+  .hero__layer-inner { --near-start: 84%; }
 }
 
 @keyframes heroNear {
-  from { transform: translate3d(-16px, 5px, 0) scale(1.04); }
-  to   { transform: translate3d(16px, -7px, 0) scale(1.06); }
+  from { transform: translate3d(-16px, 5px, 0) scale(1.02); }
+  to   { transform: translate3d(16px, -6px, 0) scale(1.05); }
 }
 
-/* A slow band of light crossing the water and the glass. */
-.hero__sheen {
+/* One slow luminance breath, under five per cent: light moving in the room, not a sweep. */
+.hero__breathe {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background-image: linear-gradient(104deg,
-    rgba(198, 224, 240, 0) 30%,
-    rgba(198, 224, 240, 0.14) 45%,
-    rgba(214, 236, 248, 0.05) 52%,
-    rgba(198, 224, 240, 0) 64%);
-  background-size: 260% 100%;
-  background-repeat: no-repeat;
+  background-image: radial-gradient(78% 58% at 42% 34%,
+    rgba(200, 228, 246, 0.12) 0%,
+    rgba(200, 228, 246, 0.045) 42%,
+    rgba(200, 228, 246, 0) 72%);
+  background-size: 200% 200%;
   mix-blend-mode: screen;
-  animation: heroSheen 12s linear infinite;
+  animation: heroBreathe 8s ease-in-out infinite alternate;
 }
 
-@keyframes heroSheen {
-  from { background-position: 135% 0; }
-  to   { background-position: -35% 0; }
-}
-
-/* Fine moving caustics over the near water. */
-.hero__shimmer {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image: repeating-linear-gradient(168deg,
-    rgba(180, 210, 228, 0) 0px,
-    rgba(180, 210, 228, 0.055) 7px,
-    rgba(180, 210, 228, 0) 15px,
-    rgba(180, 210, 228, 0.035) 23px,
-    rgba(180, 210, 228, 0) 32px);
-  background-size: 100% 220%;
-  mix-blend-mode: soft-light;
-  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0) 58%, #000 82%);
-  mask-image: linear-gradient(to bottom, rgba(0,0,0,0) 58%, #000 82%);
-  animation: heroShimmer 7s linear infinite;
-}
-
-@keyframes heroShimmer {
-  from { background-position: 0 0; }
-  to   { background-position: 0 -220%; }
+@keyframes heroBreathe {
+  from { background-position: 10% 10%; }
+  to   { background-position: 90% 78%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .hero__layer-inner,
-  .hero__sheen,
-  .hero__shimmer { animation: none; }
-  .hero__sheen { opacity: 0.35; }
+  .hero__breathe { animation: none; }
 }
 
 .hero::after {
