@@ -59,12 +59,12 @@
      and is used if the mp4 itself fails to load or decode. */
   var CLIPS = {
     wide: [
-      { src: 'vid/hero-water.mp4', type: 'video/mp4' },
-      { src: 'vid/hero-water.webm', type: 'video/webm' }
+      { src: 'vid/hero-water.mp4?v=3', type: 'video/mp4' },
+      { src: 'vid/hero-water.webm?v=3', type: 'video/webm' }
     ],
     narrow: [
-      { src: 'vid/hero-water-m.mp4', type: 'video/mp4' },
-      { src: 'vid/hero-water-m.webm', type: 'video/webm' }
+      { src: 'vid/hero-water-m.mp4?v=3', type: 'video/mp4' },
+      { src: 'vid/hero-water-m.webm?v=3', type: 'video/webm' }
     ]
   };
 
@@ -114,7 +114,7 @@
     heroFallbackTimer = window.setTimeout(function () {
       heroFallbackTimer = null;
       if (!heroVideoReady) revealStill();
-    }, 3000);
+    }, 1200);
   }
 
   function clearFallbackTimer() {
