@@ -51,6 +51,15 @@
   var rippleMaps = [document.querySelector('#waterRippleM feDisplacementMap'),
                     document.querySelector('#waterRippleW feDisplacementMap')];
   var rippleScales = [24, 26];
+
+  /* ?strength=swell is the other axis: a moderate displacement over much longer
+     waves, so whole areas of the surface move together instead of the fine texture
+     shivering. */
+  if (/[?&]strength=swell/.test(window.location.search)) {
+    rippleScales = [30, 33];
+    rippleBase = [[0.0032, 0.0056, 0.0050, 0.0082], [0.0018, 0.0036, 0.0030, 0.0058]];
+    stepRipple();
+  }
   for (var rm = 0; rm < rippleMaps.length; rm++) {
     if (rippleMaps[rm]) rippleMaps[rm].setAttribute('scale', String(Math.round(rippleScales[rm] * strength)));
   }
