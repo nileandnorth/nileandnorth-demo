@@ -6,7 +6,8 @@
 (function () {
   'use strict';
 
-  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var reduce = reduceQuery.matches;
   var docEl = document.documentElement;
 
   /* ---------------------------------------------------------------- reveal */
@@ -42,12 +43,20 @@
   var heroImg = heroEl ? heroEl.querySelector('img') : null;
   var heroVideoReady = false;
   var heroVideoWanted = false;
+  var heroFailed = false;
+  var heroPlayPending = false;
+  var heroSources = [];
+  var heroIndex = -1;
+  var heroBucket = null;
+  var heroFallbackTimer = null;
+  var retryArmed = false;
   var wide = window.matchMedia('(min-width: 720px)');
 
   /* No connection gate: the clips total under 400 KB on phones, less than most hero
      photographs. Only a reduced-motion preference keeps the still. */
 
-  /* H.264 first: iOS Safari is unreliable with VP9. Webm stays as the second source. */
+  /* H.264 first: iOS Safari is unreliable with VP9. Webm stays as the second source
+     and is used if the mp4 itself fails to load or decode. */
   var CLIPS = {
     wide: [
       { src: 'vid/hero-water.mp4', type: 'video/mp4' },
@@ -90,35 +99,97 @@
     heroVideo.style.height = dh + 'px';
   }
 
-  function nudgeHeroVideo() {
-    if (!heroVideo || !heroVideoWanted) return;
-    var p = heroVideo.play();
-    if (p && p.then) {
-      p.then(function () {
-        heroVideo.classList.add('is-on');
-        heroVideo.classList.remove('is-still');
-      }).catch(function () {
-        /* Autoplay refused: iOS Low Power Mode, Android Data Saver. The first frame is
-           the photograph itself, so show that rather than nothing, drift it slowly and
-           try again on the first touch or scroll. */
-        if (heroVideo.readyState >= 2) {
-          heroVideo.classList.add('is-on', 'is-still');
-          retryOnGesture();
-        }
-      });
+  /* The photograph is the poster. It is already painted underneath at the right
+     breakpoint, so a refused autoplay only ever falls back to the still that is there. */
+  function revealStill() {
+    if (heroEl) heroEl.classList.add('is-fallback');
+  }
+
+  function clearFallback() {
+    if (heroEl) heroEl.classList.remove('is-fallback');
+  }
+
+  function armFallbackTimer() {
+    clearFallbackTimer();
+    heroFallbackTimer = window.setTimeout(function () {
+      heroFallbackTimer = null;
+      if (!heroVideoReady) revealStill();
+    }, 3000);
+  }
+
+  function clearFallbackTimer() {
+    if (heroFallbackTimer) {
+      window.clearTimeout(heroFallbackTimer);
+      heroFallbackTimer = null;
     }
+  }
+
+  /* Scroll is not a user activation, so the retry listens for a real interaction. */
+  function retryOnGesture() {
+    if (retryArmed) return;
+    retryArmed = true;
+    function go() {
+      document.removeEventListener('pointerdown', go);
+      document.removeEventListener('touchend', go);
+      document.removeEventListener('click', go);
+      document.removeEventListener('keydown', go);
+      retryArmed = false;
+      if (heroPlayPending) { retryOnGesture(); return; }
+      nudgeHeroVideo();
+    }
+    document.addEventListener('pointerdown', go, { passive: true });
+    document.addEventListener('touchend', go, { passive: true });
+    document.addEventListener('click', go);
+    document.addEventListener('keydown', go);
+  }
+
+  function nudgeHeroVideo() {
+    if (!heroVideo || !heroVideoWanted || heroFailed || heroPlayPending) return;
+    var p = heroVideo.play();
+    if (!p || !p.then) return;
+    heroPlayPending = true;
+    p.then(function () {
+      heroPlayPending = false;
+      heroVideo.classList.add('is-on');
+      clearFallback();
+    }).catch(function () {
+      heroPlayPending = false;
+      /* Autoplay refused: iOS Low Power Mode, Android Data Saver, or no gesture yet.
+         The still keeps breathing and the next touch or click tries again. */
+      if (heroVideo.paused) revealStill();
+      retryOnGesture();
+    });
+  }
+
+  function nextHeroSource() {
+    while (heroIndex + 1 < heroSources.length) {
+      heroIndex++;
+      if (heroVideo.canPlayType(heroSources[heroIndex].type)) {
+        heroVideoReady = false;
+        heroPlayPending = false;
+        sizeHeroVideo();
+        heroVideo.src = heroSources[heroIndex].src;
+        heroVideo.load();
+        nudgeHeroVideo();
+        armFallbackTimer();
+        return;
+      }
+    }
+    heroFailed = true;
+    revealStill();
+  }
+
+  function loadHeroSource(bucket) {
+    heroBucket = bucket;
+    heroSources = bucket === 'wide' ? CLIPS.wide : CLIPS.narrow;
+    heroIndex = -1;
+    heroFailed = false;
+    heroVideoWanted = true;
+    nextHeroSource();
   }
 
   function startHeroVideo() {
     if (!heroVideo || heroVideoWanted) return;
-    var sources = wide.matches ? CLIPS.wide : CLIPS.narrow;
-    var pick = null;
-    for (var i = 0; i < sources.length; i++) {
-      if (heroVideo.canPlayType(sources[i].type)) { pick = sources[i].src; break; }
-    }
-    if (!pick) return;
-
-    heroVideoWanted = true;
 
     /* Belt and braces: the attributes are in the markup, these are the properties. */
     heroVideo.muted = true;
@@ -129,59 +200,54 @@
     heroVideo.setAttribute('playsinline', '');
     heroVideo.setAttribute('webkit-playsinline', '');
 
-    /* The poster has to be the photograph this breakpoint actually shows, otherwise a
-       revealed-but-not-yet-painting video displays a wrongly cropped poster. */
-    heroVideo.setAttribute('poster', wide.matches ? 'img/hero-1600.webp' : 'img/hero-m-941.webp');
-
-    sizeHeroVideo();
+    heroVideo.addEventListener('loadedmetadata', function () {
+      sizeHeroVideo();
+      nudgeHeroVideo();
+    });
 
     heroVideo.addEventListener('loadeddata', function () {
       sizeHeroVideo();
       heroVideoReady = true;
+      clearFallbackTimer();
       nudgeHeroVideo();
     });
 
     heroVideo.addEventListener('playing', function () {
+      heroVideoReady = true;
       heroVideo.classList.add('is-on');
-      heroVideo.classList.remove('is-still');
+      clearFallback();
+      clearFallbackTimer();
     });
 
     heroVideo.addEventListener('error', function () {
       heroVideo.classList.remove('is-on');
-      if (heroEl) heroEl.classList.add('is-fallback');
+      heroVideoReady = false;
+      if (heroIndex + 1 < heroSources.length) { nextHeroSource(); return; }
+      heroFailed = true;
+      revealStill();
     });
 
-    heroVideo.src = pick;
-    heroVideo.load();
-
-    /* If a frame has not arrived shortly, the photograph keeps the hero alive with a
-       slow drift instead of sitting there dead. */
-    window.setTimeout(function () {
-      if (!heroVideoReady && heroEl) heroEl.classList.add('is-fallback');
-    }, 1500);
+    loadHeroSource(wide.matches ? 'wide' : 'narrow');
   }
 
-  function retryOnGesture() {
-    var done = false;
-    function go() {
-      if (done) return;
-      done = true;
-      nudgeHeroVideo();
-      document.removeEventListener('touchstart', go);
-      document.removeEventListener('touchend', go);
-      document.removeEventListener('click', go);
-      document.removeEventListener('scroll', go);
-    }
-    document.addEventListener('touchstart', go, { passive: true });
-    document.addEventListener('touchend', go, { passive: true });
-    document.addEventListener('click', go);
-    document.addEventListener('scroll', go, { passive: true });
+  if (heroVideo && heroImg && !reduce) startHeroVideo();
+
+  /* The image only feeds the desktop mapping; the clip does not wait for it. */
+  if (heroImg) {
+    if (heroImg.complete) sizeHeroVideo();
+    else heroImg.addEventListener('load', sizeHeroVideo);
   }
 
-  if (heroVideo && heroImg && !reduce) {
-    if (heroImg.complete) startHeroVideo();
-    else heroImg.addEventListener('load', startHeroVideo);
+  /* Rotation or a window resize across 720px has to swap the clip, not just the maths. */
+  function onBreakpointChange() {
+    if (!heroVideoWanted) { sizeHeroVideo(); return; }
+    var bucket = wide.matches ? 'wide' : 'narrow';
+    if (bucket !== heroBucket) loadHeroSource(bucket);
+    else sizeHeroVideo();
   }
+
+  if (wide.addEventListener) wide.addEventListener('change', onBreakpointChange);
+  else if (wide.addListener) wide.addListener(onBreakpointChange);
 
   window.addEventListener('resize', function () {
     if (heroVideoWanted) sizeHeroVideo();
@@ -190,13 +256,27 @@
   document.addEventListener('visibilitychange', function () {
     if (!heroVideo || !heroVideoReady) return;
     if (document.hidden) heroVideo.pause();
-    else { var p = heroVideo.play(); if (p && p.catch) p.catch(function () {}); }
+    else nudgeHeroVideo();
   });
+
+  if (reduceQuery.addEventListener) {
+    reduceQuery.addEventListener('change', function (e) {
+      reduce = e.matches;
+      if (reduce) {
+        revealables.forEach(function (el) { el.classList.add('is-in'); });
+        if (heroVideo) {
+          heroVideo.pause();
+          heroVideo.classList.remove('is-on');
+        }
+      } else {
+        nudgeHeroVideo();
+      }
+    });
+  }
 
   /* ------------------------------------------------------------ scroll loop */
 
   var bar = document.getElementById('bar');
-  var heroMedia = document.querySelector('[data-parallax="hero"]');
   var heroTitle = document.querySelector('[data-hero-title]');
   var originImg = document.querySelector('[data-parallax="origin"]');
   var bandImg = document.querySelector('[data-parallax="band"]');
@@ -238,15 +318,15 @@
     if (!reduce) {
       var heroP = clamp(y / vh, 0, 1);
 
-      if (heroMedia) {
-        heroMedia.style.transform = 'translate3d(0,' + (heroP * 70) + 'px,0) scale(' + (1 + heroP * 0.05) + ')';
+      if (heroEl) {
+        heroEl.style.transform = 'translate3d(0,' + (heroP * 70) + 'px,0) scale(' + (1 + heroP * 0.05) + ')';
       }
 
       if (heroVideoWanted && heroVideo) {
         heroVideo.style.transform = 'translate3d(0,' + (heroP * -34) + 'px,0) scale(' + (1 + heroP * 0.045) + ')';
-        if (heroVideoReady) {
+        if (heroVideoReady && !heroFailed) {
           if (heroP > 0.92) { if (!heroVideo.paused) heroVideo.pause(); }
-          else if (heroVideo.paused) { var vp = heroVideo.play(); if (vp && vp.catch) vp.catch(function () {}); }
+          else if (heroVideo.paused) nudgeHeroVideo();
         }
       }
 
