@@ -41,7 +41,9 @@
   var reduce = reduceQuery.matches;
   var docEl = document.documentElement;
   var heroDefs = document.querySelector('.hero__defs');
-  var defsRunning = true;
+  var rippleNoise = [document.getElementById('waterNoiseM'), document.getElementById('waterNoiseW')].filter(Boolean);
+  var rippleBase = [[0.0075, 0.013, 0.0115, 0.0185], [0.0042, 0.0085, 0.0068, 0.0125]];
+  var defsRunning = false;
 
   /* ---------------------------------------------------------------- reveal */
 
@@ -174,13 +176,22 @@
          page defs bends the photograph inside the water mask, so there is no cut
          edge to hide and no scroll-driven transform to drive here. */
 
-      /* Stop the water filter's clock once the hero is off screen: an animated
+      /* The ripple is driven in steps, not by a SMIL animation on the filter: an
+     animated feTurbulence re-rasterises the whole filtered area every frame, which
+     measured at 23-25fps against a 60fps floor on a 4x-throttled phone. Updating the
+     noise about seven times a second costs a fraction of that and reads the same,
+     because the motion is meant to be slow. */
+  /* Stop the water filter's clock once the hero is off screen: an animated
          SVG filter is the most expensive thing on the page and there is nothing
          to see once it has scrolled away. */
-      if (heroDefs && y < vh * 1.25) {
-        if (!defsRunning) { try { heroDefs.unpauseAnimations(); } catch (e) {} defsRunning = true; }
-      } else if (heroDefs && defsRunning) {
-        try { heroDefs.pauseAnimations(); } catch (e) {} defsRunning = false;
+      if (y < vh * 1.25) {
+        if (!defsRunning) {
+          defsRunning = true;
+          if (!rippleTimer && !reduce) rippleTimer = window.setInterval(stepRipple, 140);
+        }
+      } else if (defsRunning) {
+        defsRunning = false;
+        if (rippleTimer) { window.clearInterval(rippleTimer); rippleTimer = null; }
       }
 
       if (heroTitle) {
@@ -226,6 +237,22 @@
     if (!ticking) {
       ticking = true;
       window.requestAnimationFrame(update);
+    }
+  }
+
+  var rippleTimer = null;
+  var rippleT0 = 0;
+
+  function stepRipple() {
+    if (!rippleNoise.length) return;
+    var now = Date.now();
+    if (!rippleT0) rippleT0 = now;
+    var phase = ((now - rippleT0) % 21000) / 21000;
+    var k = (1 - Math.cos(phase * 2 * Math.PI)) / 2;   /* 0 -> 1 -> 0, no turnaround */
+    for (var i = 0; i < rippleNoise.length; i++) {
+      var f = rippleBase[i];
+      rippleNoise[i].setAttribute('baseFrequency',
+        (f[0] + (f[2] - f[0]) * k).toFixed(5) + ' ' + (f[1] + (f[3] - f[1]) * k).toFixed(5));
     }
   }
 
