@@ -257,6 +257,61 @@ a { color: inherit; text-decoration: none; }
   pointer-events: none;
 }
 
+/* Real footage, not a displaced photograph. The video sits in the water region
+   only, the photograph's own bottle and its frozen splash sit above it inside a
+   generously feathered patch, and the scrim stays on top of everything. */
+.hero__layer--water {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  -webkit-mask-image: url("../img/water-m.png");
+  mask-image: url("../img/water-m.png");
+  -webkit-mask-size: cover;
+  mask-size: cover;
+  -webkit-mask-position: 50% 55%;
+  mask-position: 50% 55%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+.hero__vid {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 55%;
+  opacity: 0;
+  transition: opacity 1.2s linear;
+}
+
+.hero__vid.is-on { opacity: 1; }
+
+.hero__patch {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  /* One asset, one cover rule: the silhouette is baked into the PNG's own alpha, so
+     there is no second layer that can land somewhere else on another viewport. */
+  background-image: url("../img/patch-m.webp");
+  background-repeat: no-repeat;
+  background-position: 50% 55%;
+  background-size: cover;
+  -webkit-filter: blur(0.6px) contrast(0.97) brightness(1.02) saturate(0.96);
+  filter: blur(0.6px) contrast(0.97) brightness(1.02) saturate(0.96);
+}
+
+@media (min-width: 720px) {
+  .hero__layer--water {
+    -webkit-mask-image: url("../img/water-w.png");
+    mask-image: url("../img/water-w.png");
+  }
+  .hero__patch {
+    background-image: url("../img/patch-w.webp");
+  }
+}
+
 .hero__layer-inner {
   position: absolute;
   inset: 0;

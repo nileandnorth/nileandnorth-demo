@@ -100,18 +100,42 @@
 
   var heroEl = document.querySelector('[data-parallax="hero"]');
   var heroImg = heroEl ? heroEl.querySelector('img') : null;
-  var layerNear = document.querySelector('[data-layer="near"] .hero__layer-inner');
+  var vids = Array.prototype.slice.call(document.querySelectorAll('.hero__vid'));
   var layerNearBox = document.querySelector('[data-layer="near"]');
   var wide = window.matchMedia('(min-width: 720px)');
 
   /* Each band is the same photograph, cut by a soft mask and moved at its own rate,
      so the water slides past the bottle instead of the whole frame moving. */
   function paintLayers() {
-    if (!heroImg || !layerNear) return;
+    if (!heroImg) return;
     var src = heroImg.currentSrc || heroImg.src;
     if (!src) return;
     var css = 'url("' + String(src).replace(/["\\\n\r]/g, encodeURIComponent) + '")';
-    if (layerNear.style.backgroundImage !== css) layerNear.style.backgroundImage = css;
+  }
+
+  /* Two video elements, one crossfade: when the playing one is 1.2s from its end
+     the other starts from zero and fades in over it, so the clip never restarts in
+     view. Nothing is gated on connection type: if the bytes never arrive the
+     photograph underneath is already the hero. */
+  if (vids.length === 2 && !reduce) {
+    var vidA = vids[0], vidB = vids[1], front = vidA, back = vidB;
+    vidA.classList.add('is-on');
+    var startVideo = function (v) {
+      try { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+    };
+    vidA.addEventListener('loadeddata', function () { startVideo(vidA); });
+    vidA.load(); vidB.load();
+    window.setInterval(function () {
+      if (document.hidden || !front.duration) return;
+      if (front.currentTime > front.duration - 1.35) {
+        back.currentTime = 0;
+        startVideo(back);
+        back.classList.add('is-on');
+        var outgoing = front;
+        window.setTimeout(function () { outgoing.classList.remove('is-on'); outgoing.pause(); }, 1300);
+        front = back; back = (front === vidA) ? vidB : vidA;
+      }
+    }, 250);
   }
 
   if (heroImg) {
