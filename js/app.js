@@ -36,12 +36,19 @@
   var reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   var reduce = reduceQuery.matches;
   var docEl = document.documentElement;
+  var heroDefs = document.querySelector('.hero__defs');
+  var defsRunning = true;
 
   /* ---------------------------------------------------------------- reveal */
 
   var revealables = Array.prototype.slice.call(document.querySelectorAll('[data-reveal]'));
 
   if (reduce) revealables.forEach(function (el) { el.classList.add('is-in'); });
+
+  if (reduce) {
+    if (heroDefs && heroDefs.pauseAnimations) { try { heroDefs.pauseAnimations(); } catch (e) {} }
+    defsRunning = false;
+  }
 
   /* -------------------------------------------------------- word statement */
 
@@ -137,14 +144,17 @@
         heroEl.style.transform = 'translate3d(0,' + (heroP * 70) + 'px,0) scale(' + (1 + heroP * 0.05) + ')';
       }
 
-      /* Differential scroll: the near water travels furthest, the far band barely
-         moves, the bottle (in the base photograph) does not move at all. */
-      /* Scroll is the demonstrator: the water inside the band slides tens of pixels
-         past the bottle as the page moves, while the bottle itself holds still. The
-         band and its mask stay put, only the photograph inside them travels. */
-      if (layerNear) {
-        layerNear.style.backgroundPosition =
-          'calc(50% + ' + Math.round(heroP * 110) + 'px) calc(55% + ' + Math.round(heroP * 150) + 'px)';
+      /* The water moves by displacement, not by a rigid slide: the SVG filter in the
+         page defs bends the photograph inside the water mask, so there is no cut
+         edge to hide and no scroll-driven transform to drive here. */
+
+      /* Stop the water filter's clock once the hero is off screen: an animated
+         SVG filter is the most expensive thing on the page and there is nothing
+         to see once it has scrolled away. */
+      if (heroDefs && y < vh * 1.25) {
+        if (!defsRunning) { try { heroDefs.unpauseAnimations(); } catch (e) {} defsRunning = true; }
+      } else if (heroDefs && defsRunning) {
+        try { heroDefs.pauseAnimations(); } catch (e) {} defsRunning = false;
       }
 
       if (heroTitle) {
