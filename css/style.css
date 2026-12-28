@@ -898,3 +898,8 @@ a { color: inherit; text-decoration: none; }
   .statement .w { color: var(--paper); }
   .marquee__track { animation: none; }
 }
+
+/* Anything that throws leaves the page readable and the hero still breathing. */
+.js-error [data-reveal] { opacity: 1 !important; transform: none !important; clip-path: none !important; }
+.js-error .hero__video { display: none !important; }
+.js-error .hero__media img { animation: heroDrift 34s var(--ease) infinite alternate; transform-origin: 50% 58%; }

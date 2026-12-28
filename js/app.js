@@ -1,3 +1,16 @@
+/* If anything below throws, the page still shows its content and the hero still
+   breathes, and the failure is visible rather than silent. */
+(function () {
+  function fail() {
+    var d = document.documentElement;
+    d.className += (d.className ? ' ' : '') + 'js-error';
+    var m = document.querySelector('[data-parallax="hero"]');
+    if (m) m.className += ' is-fallback';
+  }
+  window.addEventListener('error', fail);
+  window.addEventListener('unhandledrejection', fail);
+})();
+
 /* ==========================================================================
    HVELDA — interaction
    Vanilla. One scroll loop. No observers, no libraries. No dependencies.

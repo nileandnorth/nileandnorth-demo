@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HVELDA hero diagnostics</title>
+<style>
+  html, body { margin: 0; background: #08090a; color: #e8eaec; }
+  body { font: 12px/1.42 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 12px 12px 18px; }
+  h1 { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; margin: 0 0 8px; color: #9fb3c8; }
+  .row { display: flex; gap: 8px; border-bottom: 1px solid #191d22; padding: 2px 0; }
+  .k { color: #7f8b99; flex: 0 0 40%; }
+  .v { flex: 1 1 auto; word-break: break-word; }
+  .ok { color: #86d3a4; }
+  .bad { color: #ff8f8f; }
+  #verdict { margin-top: 12px; font-size: 14px; font-weight: 700; letter-spacing: 0.06em; padding: 9px; border: 1px solid #2a3038; text-align: center; }
+  #err { margin-top: 8px; color: #ffb3b3; white-space: pre-wrap; font-size: 11px; }
+  #probe { position: fixed; right: 6px; bottom: 6px; width: 46px; height: 46px; opacity: 0.55; border: 1px solid #2a3038; }
+  #again { display: block; margin: 10px auto 0; background: #14181d; color: #cfd6dd; border: 1px solid #2a3038; font: inherit; padding: 8px 14px; }
+</style>
+<script>
+/* Captured from the very top of the document, before any other script runs. */
+window.__diag = { errors: [], rejections: [] };
+window.onerror = function (msg, src, line, col) {
+  window.__diag.errors.push((msg || '') + ' @ ' + String(src || '').split('/').pop() + ':' + line + ':' + col);
+};
+window.addEventListener('unhandledrejection', function (e) {
+  var r = (e && e.reason) || {};
+  window.__diag.rejections.push((r.name || 'Error') + ': ' + (r.message || String(r)));
+});
+</script>
+</head>
+<body>
+<h1>Hvelda hero diagnostics</h1>
+<div id="out"></div>
+<div id="verdict">measuring…</div>
+<button id="again">run the play() test again</button>
+<div id="err"></div>
+<video id="probe" muted playsinline autoplay preload="auto" src="vid/hero-water-m.mp4?v=3"></video>
+
+<script>
+(function () {
+  'use strict';
+  var CLIP = 'vid/hero-water-m.mp4?v=3';
+  var out = document.getElementById('out');
+  var verdict = document.getElementById('verdict');
+  var errBox = document.getElementById('err');
+  var v = document.getElementById('probe');
+
+  var rows = {};
+  function row(id, label) {
+    var d = document.createElement('div');
+    d.className = 'row';
+    var k = document.createElement('div'); k.className = 'k'; k.textContent = label;
+    var val = document.createElement('div'); val.className = 'v'; val.textContent = '…';
+    d.appendChild(k); d.appendChild(val); out.appendChild(d);
+    rows[id] = val;
+    return val;
+  }
+  function set(id, text, good) {
+    var el = rows[id];
+    if (!el) return;
+    el.textContent = text;
+    el.className = 'v' + (good === true ? ' ok' : good === false ? ' bad' : '');
+  }
+
+  var ua = navigator.userAgent || '';
+  row('ua', 'user agent');
+  row('chrome', 'chrome major');
+  row('webview', 'webview');
+  row('reduce', 'prefers-reduced-motion');
+  row('eff', 'connection.effectiveType');
+  row('save', 'connection.saveData');
+  row('down', 'connection.downlink');
+  row('mp4', 'canPlayType video/mp4');
+  row('webm', 'canPlayType video/webm');
+  row('fetch', 'fetch() the clip');
+  row('ctype', 'fetch content-type');
+  row('bytes', 'fetch bytes');
+  row('rs', 'video readyState');
+  row('ns', 'video networkState');
+  row('paused', 'video paused');
+  row('time', 'video currentTime');
+  row('verr', 'video error');
+  row('play', 'play() result');
+  row('errs', 'script errors');
+
+  var playResult = 'not tried yet';
+  var playState = 'idle';
+  var fetchState = 'pending';
+  var fetchStatus = '';
+  var fetchType = '';
+  var fetchBytes = '';
+
+  set('ua', ua);
+  var m = ua.match(/Chrome\/(\d+)/);
+  set('chrome', m ? m[1] : 'not Chrome', !!m);
+  set('webview', /; wv\)|Version\/[\d.]+.*Chrome|FBAN|FBAV|Instagram|Line\//i.test(ua) ? 'yes' : 'no');
+  set('reduce', window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'yes' : 'no');
+
+  var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection || {};
+  set('eff', c.effectiveType || 'unknown');
+  set('save', c.saveData === undefined ? 'unknown' : String(c.saveData));
+  set('down', c.downlink === undefined ? 'unknown' : String(c.downlink));
+
+  var t = document.createElement('video');
+  set('mp4', '"' + t.canPlayType('video/mp4') + '"');
+  set('webm', '"' + t.canPlayType('video/webm') + '"');
+
+  if (window.fetch) {
+    fetch(CLIP).then(function (r) {
+      fetchState = 'done';
+      fetchStatus = r.status;
+      fetchType = r.headers.get('content-type') || '';
+      return r.arrayBuffer();
+    }).then(function (b) {
+      fetchBytes = b.byteLength;
+      set('fetch', 'status ' + fetchStatus, fetchStatus === 200);
+      set('ctype', fetchType, /video/.test(fetchType));
+      set('bytes', fetchBytes + ' bytes', fetchBytes > 1000);
+    }).catch(function (e) {
+      fetchState = 'failed';
+      set('fetch', 'FAILED ' + (e && e.name ? e.name : 'error'), false);
+    });
+  } else {
+    fetchState = 'unsupported';
+    set('fetch', 'no fetch() on this browser', false);
+  }
+
+  function attempt() {
+    playResult = 'calling…';
+    var p;
+    try {
+      p = v.play();
+    } catch (e) {
+      playState = 'threw';
+      playResult = 'THREW ' + (e.name || '') + ': ' + (e.message || '');
+      set('play', playResult, false);
+      return;
+    }
+    if (!p || !p.then) {
+      playState = 'no-promise';
+      playResult = 'no promise (old browser); check currentTime';
+      set('play', playResult);
+      return;
+    }
+    playState = 'pending';
+    p.then(function () {
+      playState = 'resolved';
+      playResult = 'RESOLVED (play allowed)';
+      set('play', playResult, true);
+      judge();
+    }).catch(function (e) {
+      playState = 'rejected';
+      playResult = 'REJECTED ' + (e && e.name ? e.name : '') + ': ' + (e && e.message ? e.message : '');
+      set('play', playResult, false);
+      judge();
+    });
+  }
+
+  function judge() {
+    var errors = window.__diag.errors.length;
+    if (errors) { verdict.textContent = 'SCRIPT ERROR'; verdict.className = 'bad'; return; }
+    if (fetchState === 'failed' || (fetchState === 'done' && fetchStatus !== 200)) {
+      verdict.textContent = 'NETWORK BLOCKED'; verdict.className = 'bad'; return;
+    }
+    if (v.error) { verdict.textContent = 'DECODER (video.error ' + v.error.code + ')'; verdict.className = 'bad'; return; }
+    if (v.readyState >= 3 && !v.paused && v.currentTime > 0.1) {
+      verdict.textContent = 'PLAYING'; verdict.className = 'ok'; return;
+    }
+    if (playState === 'rejected') { verdict.textContent = 'AUTOPLAY BLOCKED'; verdict.className = 'bad'; return; }
+    if (v.readyState === 0 && fetchState === 'done') { verdict.textContent = 'DECODER / NOT LOADING'; verdict.className = 'bad'; return; }
+    verdict.textContent = 'STALLED - tap the button below';
+    verdict.className = 'bad';
+  }
+
+  function tick() {
+    set('rs', String(v.readyState));
+    set('ns', String(v.networkState));
+    set('paused', String(v.paused));
+    set('time', String(Math.round(v.currentTime * 100) / 100));
+    set('verr', v.error ? (v.error.code + ' ' + (v.error.message || '')) : 'none', v.error ? false : true);
+    var all = window.__diag.errors.concat(window.__diag.rejections);
+    set('errs', all.length ? all.join(' | ') : 'none', all.length ? false : true);
+    errBox.textContent = all.join('\n');
+    judge();
+  }
+
+  v.addEventListener('loadeddata', function () { set('rs', v.readyState + ' (loadeddata)'); });
+  v.addEventListener('playing', function () { verdict.textContent = 'PLAYING'; verdict.className = 'ok'; });
+
+  attempt();
+  setInterval(tick, 250);
+  tick();
+  document.getElementById('again').addEventListener('click', attempt);
+})();
+</script>
+</body>
+</html>
