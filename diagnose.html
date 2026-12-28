@@ -36,7 +36,7 @@ window.addEventListener('unhandledrejection', function (e) {
 <div id="verdict">measuring…</div>
 <button id="again">run the play() test again</button>
 <div id="err"></div>
-<video id="probe" muted playsinline autoplay preload="auto" src="vid/hero-water-m.mp4?v=3"></video>
+<video id="probe" muted playsinline autoplay loop preload="auto" src="vid/hero-water-m.mp4?v=3"></video>
 
 <script>
 (function () {
@@ -68,12 +68,12 @@ window.addEventListener('unhandledrejection', function (e) {
   row('ua', 'user agent');
   row('chrome', 'chrome major');
   row('webview', 'webview');
-  row('reduce', 'prefers-reduced-motion');
-  row('eff', 'connection.effectiveType');
-  row('save', 'connection.saveData');
-  row('down', 'connection.downlink');
-  row('mp4', 'canPlayType video/mp4');
-  row('webm', 'canPlayType video/webm');
+  row('reduce', 'reduced motion');
+  row('eff', 'effectiveType');
+  row('save', 'saveData');
+  row('down', 'downlink');
+  row('mp4', 'canPlayType mp4');
+  row('webm', 'canPlayType webm');
   row('fetch', 'fetch() the clip');
   row('ctype', 'fetch content-type');
   row('bytes', 'fetch bytes');
@@ -86,6 +86,7 @@ window.addEventListener('unhandledrejection', function (e) {
   row('errs', 'script errors');
 
   var playResult = 'not tried yet';
+  var hasPlayed = false;
   var playState = 'idle';
   var fetchState = 'pending';
   var fetchStatus = '';
@@ -161,14 +162,13 @@ window.addEventListener('unhandledrejection', function (e) {
   function judge() {
     var errors = window.__diag.errors.length;
     if (errors) { verdict.textContent = 'SCRIPT ERROR'; verdict.className = 'bad'; return; }
+    if (v.error) { verdict.textContent = 'DECODER (video.error ' + v.error.code + ')'; verdict.className = 'bad'; return; }
     if (fetchState === 'failed' || (fetchState === 'done' && fetchStatus !== 200)) {
       verdict.textContent = 'NETWORK BLOCKED'; verdict.className = 'bad'; return;
     }
-    if (v.error) { verdict.textContent = 'DECODER (video.error ' + v.error.code + ')'; verdict.className = 'bad'; return; }
-    if (v.readyState >= 3 && !v.paused && v.currentTime > 0.1) {
-      verdict.textContent = 'PLAYING'; verdict.className = 'ok'; return;
-    }
+    if (hasPlayed || v.currentTime > 0.1) { verdict.textContent = 'PLAYING'; verdict.className = 'ok'; return; }
     if (playState === 'rejected') { verdict.textContent = 'AUTOPLAY BLOCKED'; verdict.className = 'bad'; return; }
+    if (playState === 'resolved') { verdict.textContent = 'PLAY ALLOWED, NOT RENDERING'; verdict.className = 'bad'; return; }
     if (v.readyState === 0 && fetchState === 'done') { verdict.textContent = 'DECODER / NOT LOADING'; verdict.className = 'bad'; return; }
     verdict.textContent = 'STALLED - tap the button below';
     verdict.className = 'bad';
@@ -178,7 +178,7 @@ window.addEventListener('unhandledrejection', function (e) {
     set('rs', String(v.readyState));
     set('ns', String(v.networkState));
     set('paused', String(v.paused));
-    set('time', String(Math.round(v.currentTime * 100) / 100));
+    set('time', String(Math.round(v.currentTime * 100) / 100) + (hasPlayed ? ' (played)' : ''));
     set('verr', v.error ? (v.error.code + ' ' + (v.error.message || '')) : 'none', v.error ? false : true);
     var all = window.__diag.errors.concat(window.__diag.rejections);
     set('errs', all.length ? all.join(' | ') : 'none', all.length ? false : true);
@@ -187,7 +187,8 @@ window.addEventListener('unhandledrejection', function (e) {
   }
 
   v.addEventListener('loadeddata', function () { set('rs', v.readyState + ' (loadeddata)'); });
-  v.addEventListener('playing', function () { verdict.textContent = 'PLAYING'; verdict.className = 'ok'; });
+  v.addEventListener('playing', function () { hasPlayed = true; verdict.textContent = 'PLAYING'; verdict.className = 'ok'; });
+  v.addEventListener('timeupdate', function () { if (v.currentTime > 0.1) hasPlayed = true; });
 
   attempt();
   setInterval(tick, 250);
