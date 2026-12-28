@@ -265,7 +265,7 @@ a { color: inherit; text-decoration: none; }
 }
 
 @media (min-width: 720px) {
-  .hero__layer-inner { --near-start: 84%; }
+  .hero__layer-inner { --near-start: 90%; }
 }
 
 @keyframes heroNear {
