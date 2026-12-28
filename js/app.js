@@ -2,13 +2,18 @@
    breathes, and the failure is visible rather than silent. */
 (function () {
   var shown = false;
+  /* The banner is a debugging aid, not part of the page: it is only drawn when the
+     page is opened with ?debug=1. data-hero-error is still set, so a silent failure
+     can be found from a console or a test without ever painting over the hero. */
+  var debug = /[?&]debug=1(&|$)/.test(window.location.search);
   function fail(ev) {
     var msg = (ev && ev.message) || (ev && ev.reason && (ev.reason.message || ev.reason.name)) || 'unknown error';
     var d = document.documentElement;
     if (d.className.indexOf('js-error') === -1) d.className += ' js-error';
     var m = document.querySelector('[data-parallax="hero"]');
     if (m && m.className.indexOf('is-fallback') === -1) m.className += ' is-fallback';
-    if (shown) return;
+    try { d.setAttribute('data-hero-error', String(msg).slice(0, 200)); } catch (e) {}
+    if (!debug || shown) return;
     shown = true;
     try {
       var b = document.createElement('div');
@@ -18,7 +23,6 @@
         'white-space:pre-wrap;word-break:break-word';
       b.textContent = 'HERO SCRIPT ERROR — ' + msg;
       (document.body || d).appendChild(b);
-      d.setAttribute('data-hero-error', String(msg).slice(0, 200));
     } catch (e) {}
   }
   window.addEventListener('error', fail);
@@ -84,7 +88,7 @@
     if (!heroImg || !layerNear) return;
     var src = heroImg.currentSrc || heroImg.src;
     if (!src) return;
-    var css = 'url("' + src + '")';
+    var css = 'url("' + String(src).replace(/["\\\n\r]/g, encodeURIComponent) + '")';
     if (layerNear.style.backgroundImage !== css) layerNear.style.backgroundImage = css;
   }
 
@@ -108,11 +112,33 @@
 
   function clamp(n, min, max) { return n < min ? min : (n > max ? max : n); }
 
-  function viewportProgress(el) {
-    var rect = el.getBoundingClientRect();
-    var vh = window.innerHeight;
-    var total = rect.height + vh;
-    return clamp((vh - rect.top) / total, 0, 1);
+  /* Layout is measured once and on resize, never inside the scroll loop: reading
+     getBoundingClientRect per frame forced a synchronous layout on every tick. */
+  function docTop(el) {
+    var t = 0;
+    while (el) { t += el.offsetTop; el = el.offsetParent; }
+    return t;
+  }
+
+  var originBox = null;
+  var bandBox = null;
+  var statementBox = null;
+  var pinBox = null;
+
+  function measureBoxes() {
+    var o = originImg ? originImg.parentNode : null;
+    var b = bandImg ? bandImg.parentNode : null;
+    originBox = o ? { top: docTop(o), height: o.offsetHeight } : null;
+    bandBox = b ? { top: docTop(b), height: b.offsetHeight } : null;
+    statementBox = statement ? { top: docTop(statement), height: statement.offsetHeight } : null;
+    pinBox = pin ? { top: docTop(pin), height: pin.offsetHeight } : null;
+  }
+
+  function progressIn(box, y, vh) {
+    if (!box) return 0.5;
+    var total = box.height + vh;
+    if (total <= 0) return 0.5;
+    return clamp((vh - (box.top - y)) / total, 0, 1);
   }
 
   function update() {
@@ -163,27 +189,26 @@
       }
 
       if (originImg) {
-        var op = viewportProgress(originImg.parentNode);
+        var op = progressIn(originBox, y, vh);
         originImg.style.transform = 'scale(' + (1.18 - op * 0.16) + ') translate3d(0,' + ((0.5 - op) * 22) + 'px,0)';
       }
 
       if (bandImg) {
-        var bp = viewportProgress(bandImg.parentNode);
+        var bp = progressIn(bandBox, y, vh);
         bandImg.style.transform = 'scale(1.14) translate3d(0,' + ((0.5 - bp) * 34) + 'px,0)';
       }
 
       if (wordEls.length) {
-        var wp = viewportProgress(statement);
+        var wp = progressIn(statementBox, y, vh);
         var lit = Math.round(clamp((wp - 0.18) / 0.52, 0, 1) * wordEls.length);
         for (var i = 0; i < wordEls.length; i++) {
           wordEls[i].classList.toggle('on', i < lit);
         }
       }
 
-      if (pin && pinMedia) {
-        var rect = pin.getBoundingClientRect();
-        var span = rect.height - vh;
-        var pp = clamp(-rect.top / (span || 1), 0, 1);
+      if (pin && pinMedia && pinBox) {
+        var span = pinBox.height - vh;
+        var pp = clamp((y - pinBox.top) / (span || 1), 0, 1);
 
         pinMedia.style.transform = 'scale(' + (1.16 - pp * 0.16) + ') translate3d(0,' + (pp * -14) + 'px,0)';
         pinMedia.style.opacity = String(0.72 + pp * 0.28);
@@ -204,9 +229,13 @@
     }
   }
 
+  function remeasure() { measureBoxes(); onScroll(); }
+
   window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('resize', onScroll);
-  window.addEventListener('load', update);
+  window.addEventListener('resize', remeasure);
+  window.addEventListener('load', remeasure);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(remeasure);
+  measureBoxes();
   update();
 
   /* -------------------------------------------------- anchor scroll offset */
