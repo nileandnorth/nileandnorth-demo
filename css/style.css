@@ -250,8 +250,7 @@ a { color: inherit; text-decoration: none; }
 
 .hero__video.is-on { opacity: 1; }
 
-/* Autoplay refused, or no frame in time: the hero still breathes. */
-.hero__video.is-still,
+/* Autoplay refused, or no frame in time: the photograph itself still breathes. */
 .hero__media.is-fallback img {
   animation: heroDrift 34s var(--ease) infinite alternate;
   transform-origin: 50% 58%;
@@ -268,7 +267,6 @@ a { color: inherit; text-decoration: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .hero__video { display: none; }
-  .hero__video.is-still,
   .hero__media.is-fallback img { animation: none; }
 }
 
