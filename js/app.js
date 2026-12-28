@@ -103,6 +103,7 @@
   var vids = Array.prototype.slice.call(document.querySelectorAll('.hero__vid'));
   var layerNearBox = document.querySelector('[data-layer="near"]');
   var wide = window.matchMedia('(min-width: 720px)');
+  var heroInner = document.querySelector('.hero__inner');
 
   /* Each band is the same photograph, cut by a soft mask and moved at its own rate,
      so the water slides past the bottle instead of the whole frame moving. */
@@ -113,29 +114,18 @@
     var css = 'url("' + String(src).replace(/["\\\n\r]/g, encodeURIComponent) + '")';
   }
 
-  /* Two video elements, one crossfade: when the playing one is 1.2s from its end
-     the other starts from zero and fades in over it, so the clip never restarts in
-     view. Nothing is gated on connection type: if the bytes never arrive the
-     photograph underneath is already the hero. */
-  if (vids.length === 2 && !reduce) {
-    var vidA = vids[0], vidB = vids[1], front = vidA, back = vidB;
-    vidA.classList.add('is-on');
-    var startVideo = function (v) {
-      try { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+  /* One video element, one source, plain loop. The clip is a window of the footage
+     played forward and then backward, so its last frame is its first frame and the
+     loop point is exact - no crossfade, no brightness step at the join. Nothing is
+     gated on connection type: if the bytes never arrive the photograph underneath
+     is already the hero. */
+  if (vids.length && !reduce) {
+    var vid = vids[0];
+    var startVideo = function () {
+      try { var pr = vid.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
     };
-    vidA.addEventListener('loadeddata', function () { startVideo(vidA); });
-    vidA.load(); vidB.load();
-    window.setInterval(function () {
-      if (document.hidden || !front.duration) return;
-      if (front.currentTime > front.duration - 1.35) {
-        back.currentTime = 0;
-        startVideo(back);
-        back.classList.add('is-on');
-        var outgoing = front;
-        window.setTimeout(function () { outgoing.classList.remove('is-on'); outgoing.pause(); }, 1300);
-        front = back; back = (front === vidA) ? vidB : vidA;
-      }
-    }, 250);
+    vid.addEventListener('loadeddata', startVideo);
+    vid.load();
   }
 
   if (heroImg) {
@@ -210,10 +200,12 @@
     if (!reduce) {
       var heroP = clamp(y / vh, 0, 1);
 
-      /* Phones get no transform on the hero layer at all: the clip carries the motion,
-         and a transformed ancestor is exactly what breaks video compositing there. */
-      if (heroEl && wide.matches) {
-        heroEl.style.transform = 'translate3d(0,' + (heroP * 70) + 'px,0) scale(' + (1 + heroP * 0.05) + ')';
+      /* The whole composite travels under the thumb: one transform on the element
+         that carries the photograph, the water and the baked-alpha bottle together,
+         so the bottle and the water can never separate. Linear in scroll progress
+         and clamped, no easing, no inertia - it must not fight the scroll. */
+      if (heroInner) {
+        heroInner.style.transform = 'translate3d(0,' + (heroP * 14).toFixed(2) + 'px,0) scale(' + (1 + heroP * 0.06).toFixed(4) + ')';
       }
 
       /* The water moves by displacement, not by a rigid slide: the SVG filter in the

@@ -282,11 +282,30 @@ a { color: inherit; text-decoration: none; }
   height: 100%;
   object-fit: cover;
   object-position: 50% 55%;
-  opacity: 0;
-  transition: opacity 1.2s linear;
+  opacity: 1;
 }
 
-.hero__vid.is-on { opacity: 1; }
+/* The composite moves as one: the photograph, the water and the baked-alpha bottle
+   are inside .hero__inner, so no transform can pull them apart. */
+.hero__inner {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 58%;
+  will-change: transform;
+}
+
+/* Ambient breath: the hero is never still, whether or not anyone touches it.
+   Two transforms on two elements, so this and the scroll travel compose instead
+   of overwriting each other. */
+.hero__media {
+  animation: heroAmbient 20s ease-in-out infinite;
+  transform-origin: 50% 58%;
+}
+
+@keyframes heroAmbient {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.035); }
+}
 
 .hero__patch {
   position: absolute;
@@ -1002,3 +1021,10 @@ a { color: inherit; text-decoration: none; }
 /* Anything that throws leaves the page readable and the hero still breathing. */
 .js-error [data-reveal] { opacity: 1 !important; transform: none !important; clip-path: none !important; }
 .js-error .hero__media img { animation: heroDrift 34s var(--ease) infinite alternate; transform-origin: 50% 58%; }
+
+/* Reduced motion: no video, no breath, no travel. All three off together. */
+@media (prefers-reduced-motion: reduce) {
+  .hero__media { animation: none !important; }
+  .hero__inner { transform: none !important; }
+  .hero__layer--water { display: none !important; }
+}
