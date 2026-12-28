@@ -139,7 +139,13 @@
 
       /* Differential scroll: the near water travels furthest, the far band barely
          moves, the bottle (in the base photograph) does not move at all. */
-      if (layerNearBox) layerNearBox.style.transform = 'translate3d(0,' + (heroP * 22) + 'px,0)';
+      /* Scroll is the demonstrator: the water inside the band slides tens of pixels
+         past the bottle as the page moves, while the bottle itself holds still. The
+         band and its mask stay put, only the photograph inside them travels. */
+      if (layerNear) {
+        layerNear.style.backgroundPosition =
+          'calc(50% + ' + Math.round(heroP * 110) + 'px) calc(55% + ' + Math.round(heroP * 150) + 'px)';
+      }
 
       if (heroTitle) {
         heroTitle.style.transform = 'translate3d(0,' + (heroP * -26) + 'px,0)';
