@@ -63,242 +63,31 @@
 
   var wordEls = statement ? Array.prototype.slice.call(statement.querySelectorAll('.w')) : [];
 
-  /* ------------------------------------------------------------ hero water */
+  /* ------------------------------------------------------- hero depth layers */
 
-  var heroVideo = document.getElementById('hero-video');
   var heroEl = document.querySelector('[data-parallax="hero"]');
   var heroImg = heroEl ? heroEl.querySelector('img') : null;
-  var heroVideoReady = false;
-  var heroVideoWanted = false;
-  var heroFailed = false;
-  var heroPlayPending = false;
-  var heroSources = [];
-  var heroIndex = -1;
-  var heroBucket = null;
-  var heroFallbackTimer = null;
-  var retryArmed = false;
+  var layerFar = document.querySelector('[data-layer="far"] .hero__layer-inner');
+  var layerNear = document.querySelector('[data-layer="near"] .hero__layer-inner');
+  var layerFarBox = document.querySelector('[data-layer="far"]');
+  var layerNearBox = document.querySelector('[data-layer="near"]');
   var wide = window.matchMedia('(min-width: 720px)');
 
-  /* No connection gate: the clips total under 400 KB on phones, less than most hero
-     photographs. Only a reduced-motion preference keeps the still. */
-
-  /* H.264 first: iOS Safari is unreliable with VP9. Webm stays as the second source
-     and is used if the mp4 itself fails to load or decode. */
-  var CLIPS = {
-    wide: [
-      { src: 'vid/hero-water.mp4?v=3', type: 'video/mp4' },
-      { src: 'vid/hero-water.webm?v=3', type: 'video/webm' }
-    ],
-    narrow: [
-      { src: 'vid/hero-water-m.mp4?v=3', type: 'video/mp4' },
-      { src: 'vid/hero-water-m.webm?v=3', type: 'video/webm' }
-    ]
-  };
-
-  /* The wide clip was generated from the middle 74% of the wide photograph, so it is
-     mapped onto exactly that part of it. The narrow clip was generated from the whole
-     portrait photograph, so it covers the frame exactly as the image does. */
-  var VID_X0 = 0.13;
-  var VID_X1 = 0.87;
-
-  function sizeHeroVideo() {
-    if (!heroVideo || !heroImg || !heroEl) return;
-    if (!wide.matches) {
-      heroVideo.style.left = '';
-      heroVideo.style.top = '';
-      heroVideo.style.width = '';
-      heroVideo.style.height = '';
-      return;
-    }
-    var iw = heroImg.naturalWidth || 1916;
-    var ih = heroImg.naturalHeight || 821;
-    var cw = heroEl.clientWidth;
-    var ch = heroEl.clientHeight;
-    if (!cw || !ch) return;
-    var s = Math.max(cw / iw, ch / ih);
-    var dw = iw * s;
-    var dh = ih * s;
-    var ox = (cw - dw) * 0.5;
-    var oy = (ch - dh) * 0.55;
-    heroVideo.style.left = (ox + dw * VID_X0) + 'px';
-    heroVideo.style.top = oy + 'px';
-    heroVideo.style.width = (dw * (VID_X1 - VID_X0)) + 'px';
-    heroVideo.style.height = dh + 'px';
+  /* Each band is the same photograph, cut by a soft mask and moved at its own rate,
+     so the water slides past the bottle instead of the whole frame moving. */
+  function paintLayers() {
+    if (!heroImg || !layerFar || !layerNear) return;
+    var src = heroImg.currentSrc || heroImg.src;
+    if (!src) return;
+    var css = 'url("' + src + '")';
+    if (layerFar.style.backgroundImage !== css) layerFar.style.backgroundImage = css;
+    if (layerNear.style.backgroundImage !== css) layerNear.style.backgroundImage = css;
   }
 
-  /* The photograph is the poster. It is already painted underneath at the right
-     breakpoint, so a refused autoplay only ever falls back to the still that is there. */
-  function revealStill() {
-    if (heroEl) heroEl.classList.add('is-fallback');
-  }
-
-  function clearFallback() {
-    if (heroEl) heroEl.classList.remove('is-fallback');
-  }
-
-  function armFallbackTimer() {
-    clearFallbackTimer();
-    heroFallbackTimer = window.setTimeout(function () {
-      heroFallbackTimer = null;
-      if (!heroVideoReady) revealStill();
-    }, 1200);
-  }
-
-  function clearFallbackTimer() {
-    if (heroFallbackTimer) {
-      window.clearTimeout(heroFallbackTimer);
-      heroFallbackTimer = null;
-    }
-  }
-
-  /* Scroll is not a user activation, so the retry listens for a real interaction. */
-  function retryOnGesture() {
-    if (retryArmed) return;
-    retryArmed = true;
-    function go() {
-      document.removeEventListener('pointerdown', go);
-      document.removeEventListener('touchend', go);
-      document.removeEventListener('click', go);
-      document.removeEventListener('keydown', go);
-      retryArmed = false;
-      if (heroPlayPending) { retryOnGesture(); return; }
-      nudgeHeroVideo();
-    }
-    document.addEventListener('pointerdown', go, { passive: true });
-    document.addEventListener('touchend', go, { passive: true });
-    document.addEventListener('click', go);
-    document.addEventListener('keydown', go);
-  }
-
-  function nudgeHeroVideo() {
-    if (!heroVideo || !heroVideoWanted || heroFailed || heroPlayPending) return;
-    var p = heroVideo.play();
-    if (!p || !p.then) return;
-    heroPlayPending = true;
-    p.then(function () {
-      heroPlayPending = false;
-      heroVideo.classList.add('is-on');
-      clearFallback();
-    }).catch(function () {
-      heroPlayPending = false;
-      /* Autoplay refused: iOS Low Power Mode, Android Data Saver, or no gesture yet.
-         The still keeps breathing and the next touch or click tries again. */
-      if (heroVideo.paused) revealStill();
-      retryOnGesture();
-    });
-  }
-
-  function nextHeroSource() {
-    while (heroIndex + 1 < heroSources.length) {
-      heroIndex++;
-      if (heroVideo.canPlayType(heroSources[heroIndex].type)) {
-        heroVideoReady = false;
-        heroPlayPending = false;
-        sizeHeroVideo();
-        heroVideo.src = heroSources[heroIndex].src;
-        heroVideo.load();
-        nudgeHeroVideo();
-        armFallbackTimer();
-        return;
-      }
-    }
-    heroFailed = true;
-    revealStill();
-  }
-
-  function loadHeroSource(bucket) {
-    heroBucket = bucket;
-    heroSources = bucket === 'wide' ? CLIPS.wide : CLIPS.narrow;
-    heroIndex = -1;
-    heroFailed = false;
-    heroVideoWanted = true;
-    nextHeroSource();
-  }
-
-  function startHeroVideo() {
-    if (!heroVideo || heroVideoWanted) return;
-
-    /* Belt and braces: the attributes are in the markup, these are the properties. */
-    heroVideo.muted = true;
-    heroVideo.defaultMuted = true;
-    heroVideo.loop = true;
-    heroVideo.playsInline = true;
-    heroVideo.setAttribute('muted', '');
-    heroVideo.setAttribute('playsinline', '');
-    heroVideo.setAttribute('webkit-playsinline', '');
-
-    heroVideo.addEventListener('loadedmetadata', function () {
-      sizeHeroVideo();
-      nudgeHeroVideo();
-    });
-
-    heroVideo.addEventListener('loadeddata', function () {
-      sizeHeroVideo();
-      heroVideoReady = true;
-      clearFallbackTimer();
-      nudgeHeroVideo();
-    });
-
-    heroVideo.addEventListener('playing', function () {
-      heroVideoReady = true;
-      heroVideo.classList.add('is-on');
-      clearFallback();
-      clearFallbackTimer();
-    });
-
-    heroVideo.addEventListener('error', function () {
-      heroVideo.classList.remove('is-on');
-      heroVideoReady = false;
-      if (heroIndex + 1 < heroSources.length) { nextHeroSource(); return; }
-      heroFailed = true;
-      revealStill();
-    });
-
-    loadHeroSource(wide.matches ? 'wide' : 'narrow');
-  }
-
-  if (heroVideo && heroImg && !reduce) startHeroVideo();
-
-  /* The image only feeds the desktop mapping; the clip does not wait for it. */
   if (heroImg) {
-    if (heroImg.complete) sizeHeroVideo();
-    else heroImg.addEventListener('load', sizeHeroVideo);
-  }
-
-  /* Rotation or a window resize across 720px has to swap the clip, not just the maths. */
-  function onBreakpointChange() {
-    if (!heroVideoWanted) { sizeHeroVideo(); return; }
-    var bucket = wide.matches ? 'wide' : 'narrow';
-    if (bucket !== heroBucket) loadHeroSource(bucket);
-    else sizeHeroVideo();
-  }
-
-  if (wide.addEventListener) wide.addEventListener('change', onBreakpointChange);
-  else if (wide.addListener) wide.addListener(onBreakpointChange);
-
-  window.addEventListener('resize', function () {
-    if (heroVideoWanted) sizeHeroVideo();
-  });
-
-  document.addEventListener('visibilitychange', function () {
-    if (!heroVideo || !heroVideoReady) return;
-    if (document.hidden) heroVideo.pause();
-    else nudgeHeroVideo();
-  });
-
-  if (reduceQuery.addEventListener) {
-    reduceQuery.addEventListener('change', function (e) {
-      reduce = e.matches;
-      if (reduce) {
-        revealables.forEach(function (el) { el.classList.add('is-in'); });
-        if (heroVideo) {
-          heroVideo.pause();
-          heroVideo.classList.remove('is-on');
-        }
-      } else {
-        nudgeHeroVideo();
-      }
-    });
+    if (heroImg.complete) paintLayers();
+    else heroImg.addEventListener('load', paintLayers);
+    window.addEventListener('resize', paintLayers);
   }
 
   /* ------------------------------------------------------------ scroll loop */
@@ -351,12 +140,10 @@
         heroEl.style.transform = 'translate3d(0,' + (heroP * 70) + 'px,0) scale(' + (1 + heroP * 0.05) + ')';
       }
 
-      if (heroVideoWanted && heroVideo) {
-        if (heroVideoReady && !heroFailed) {
-          if (heroP > 0.92) { if (!heroVideo.paused) heroVideo.pause(); }
-          else if (heroVideo.paused) nudgeHeroVideo();
-        }
-      }
+      /* Differential scroll: the near water travels furthest, the far band barely
+         moves, the bottle (in the base photograph) does not move at all. */
+      if (layerNearBox) layerNearBox.style.transform = 'translate3d(0,' + (heroP * 54) + 'px,0)';
+      if (layerFarBox) layerFarBox.style.transform = 'translate3d(0,' + (heroP * -16) + 'px,0)';
 
       if (heroTitle) {
         heroTitle.style.transform = 'translate3d(0,' + (heroP * -26) + 'px,0)';

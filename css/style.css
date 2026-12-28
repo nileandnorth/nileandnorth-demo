@@ -239,41 +239,98 @@ a { color: inherit; text-decoration: none; }
   filter: brightness(0.78) contrast(1.05) saturate(0.85);
 }
 
-.hero__video {
+/* --------------------------------------------------------------------------
+   Hero depth: the photograph is cut into three soft-masked bands that move at
+   different rates, so the water slides past the bottle. No video, no codec,
+   nothing a device can refuse.
+   -------------------------------------------------------------------------- */
+
+.hero__layer {
   position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: fill;
-  object-position: 50% 55%;
-  filter: brightness(0.78) contrast(1.05) saturate(0.85);
-  opacity: 0;
-  transition: opacity 1400ms var(--ease);
+  inset: 0;
   pointer-events: none;
-  transform: none;
+  will-change: transform;
 }
 
-.hero__video.is-on { opacity: 1; }
-
-/* Autoplay refused, or no frame in time: the photograph itself still breathes. */
-.hero__media.is-fallback img {
-  animation: heroDrift 34s var(--ease) infinite alternate;
-  transform-origin: 50% 58%;
+.hero__layer-inner {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  background-position: 50% 55%;
+  background-size: cover;
 }
 
-@keyframes heroDrift {
-  from { transform: scale(1) translate3d(0, 0, 0); }
-  to { transform: scale(1.055) translate3d(0, -1.1%, 0); }
+.hero__layer--far .hero__layer-inner {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 13%, rgba(0,0,0,0) 33%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 13%, rgba(0,0,0,0) 33%);
+  animation: heroFar 24s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
 }
 
-@media (max-width: 719px) {
-  .hero__video { object-fit: cover; }
+.hero__layer--near .hero__layer-inner {
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0) 56%, #000 78%);
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,0) 56%, #000 78%);
+  animation: heroNear 13s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+
+@keyframes heroFar {
+  from { transform: translate3d(-9px, 0, 0) scale(1.015); }
+  to   { transform: translate3d(9px, -3px, 0) scale(1.015); }
+}
+
+@keyframes heroNear {
+  from { transform: translate3d(-16px, 5px, 0) scale(1.04); }
+  to   { transform: translate3d(16px, -7px, 0) scale(1.06); }
+}
+
+/* A slow band of light crossing the water and the glass. */
+.hero__sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(104deg,
+    rgba(198, 224, 240, 0) 30%,
+    rgba(198, 224, 240, 0.14) 45%,
+    rgba(214, 236, 248, 0.05) 52%,
+    rgba(198, 224, 240, 0) 64%);
+  background-size: 260% 100%;
+  background-repeat: no-repeat;
+  mix-blend-mode: screen;
+  animation: heroSheen 9s linear infinite;
+}
+
+@keyframes heroSheen {
+  from { background-position: 135% 0; }
+  to   { background-position: -35% 0; }
+}
+
+/* Fine moving caustics over the near water. */
+.hero__shimmer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(168deg,
+    rgba(180, 210, 228, 0) 0px,
+    rgba(180, 210, 228, 0.055) 7px,
+    rgba(180, 210, 228, 0) 15px,
+    rgba(180, 210, 228, 0.035) 23px,
+    rgba(180, 210, 228, 0) 32px);
+  background-size: 100% 220%;
+  mix-blend-mode: soft-light;
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0) 58%, #000 82%);
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,0) 58%, #000 82%);
+  animation: heroShimmer 7s linear infinite;
+}
+
+@keyframes heroShimmer {
+  from { background-position: 0 0; }
+  to   { background-position: 0 -220%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero__video { display: none; }
-  .hero__media.is-fallback img { animation: none; }
+  .hero__layer-inner,
+  .hero__sheen,
+  .hero__shimmer { animation: none; }
+  .hero__sheen { opacity: 0.35; }
 }
 
 .hero::after {
@@ -907,5 +964,4 @@ a { color: inherit; text-decoration: none; }
 
 /* Anything that throws leaves the page readable and the hero still breathing. */
 .js-error [data-reveal] { opacity: 1 !important; transform: none !important; clip-path: none !important; }
-.js-error .hero__video { display: none !important; }
 .js-error .hero__media img { animation: heroDrift 34s var(--ease) infinite alternate; transform-origin: 50% 58%; }
