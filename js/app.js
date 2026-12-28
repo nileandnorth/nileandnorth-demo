@@ -40,41 +40,11 @@
   var reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   var reduce = reduceQuery.matches;
   var docEl = document.documentElement;
-  var heroDefs = document.querySelector('.hero__defs');
-  var rippleNoise = [document.getElementById('waterNoiseM'), document.getElementById('waterNoiseW')].filter(Boolean);
-  var rippleBase = [[0.0075, 0.013, 0.0115, 0.0185], [0.0042, 0.0085, 0.0068, 0.0125]];
-
-  /* Strength ladder for the blind test: ?strength=1.6 scales the displacement only.
-     No parameter means 1.0, which is what the live hero serves. */
-  var strengthMatch = /[?&]strength=([0-9]*\.?[0-9]+)/.exec(window.location.search);
-  var strength = strengthMatch ? Math.min(3, Math.max(0.4, parseFloat(strengthMatch[1]) || 1)) : 1;
-  var rippleMaps = [document.querySelector('#waterRippleM feDisplacementMap'),
-                    document.querySelector('#waterRippleW feDisplacementMap')];
-  var rippleScales = [24, 26];
-
-  /* ?strength=swell is the other axis: a moderate displacement over much longer
-     waves, so whole areas of the surface move together instead of the fine texture
-     shivering. */
-  if (/[?&]strength=swell/.test(window.location.search)) {
-    rippleScales = [30, 33];
-    rippleBase = [[0.0032, 0.0056, 0.0050, 0.0082], [0.0018, 0.0036, 0.0030, 0.0058]];
-    stepRipple();
-  }
-  for (var rm = 0; rm < rippleMaps.length; rm++) {
-    if (rippleMaps[rm]) rippleMaps[rm].setAttribute('scale', String(Math.round(rippleScales[rm] * strength)));
-  }
-  var defsRunning = false;
-
   /* ---------------------------------------------------------------- reveal */
 
   var revealables = Array.prototype.slice.call(document.querySelectorAll('[data-reveal]'));
 
   if (reduce) revealables.forEach(function (el) { el.classList.add('is-in'); });
-
-  if (reduce) {
-    if (heroDefs && heroDefs.pauseAnimations) { try { heroDefs.pauseAnimations(); } catch (e) {} }
-    defsRunning = false;
-  }
 
   /* -------------------------------------------------------- word statement */
 
@@ -101,18 +71,8 @@
   var heroEl = document.querySelector('[data-parallax="hero"]');
   var heroImg = heroEl ? heroEl.querySelector('img') : null;
   var vids = Array.prototype.slice.call(document.querySelectorAll('.hero__vid'));
-  var layerNearBox = document.querySelector('[data-layer="near"]');
   var wide = window.matchMedia('(min-width: 720px)');
   var heroInner = document.querySelector('.hero__inner');
-
-  /* Each band is the same photograph, cut by a soft mask and moved at its own rate,
-     so the water slides past the bottle instead of the whole frame moving. */
-  function paintLayers() {
-    if (!heroImg) return;
-    var src = heroImg.currentSrc || heroImg.src;
-    if (!src) return;
-    var css = 'url("' + String(src).replace(/["\\\n\r]/g, encodeURIComponent) + '")';
-  }
 
   /* One video element, one source, plain loop. The clip is a window of the footage
      played forward and then backward, so its last frame is its first frame and the
@@ -126,12 +86,6 @@
     };
     vid.addEventListener('loadeddata', startVideo);
     vid.load();
-  }
-
-  if (heroImg) {
-    if (heroImg.complete) paintLayers();
-    else heroImg.addEventListener('load', paintLayers);
-    window.addEventListener('resize', paintLayers);
   }
 
   /* ------------------------------------------------------------ scroll loop */
@@ -212,24 +166,6 @@
          page defs bends the photograph inside the water mask, so there is no cut
          edge to hide and no scroll-driven transform to drive here. */
 
-      /* The ripple is driven in steps, not by a SMIL animation on the filter: an
-     animated feTurbulence re-rasterises the whole filtered area every frame, which
-     measured at 23-25fps against a 60fps floor on a 4x-throttled phone. Updating the
-     noise about seven times a second costs a fraction of that and reads the same,
-     because the motion is meant to be slow. */
-  /* Stop the water filter's clock once the hero is off screen: an animated
-         SVG filter is the most expensive thing on the page and there is nothing
-         to see once it has scrolled away. */
-      if (y < vh * 1.25) {
-        if (!defsRunning) {
-          defsRunning = true;
-          if (!rippleTimer && !reduce) rippleTimer = window.setInterval(stepRipple, 140);
-        }
-      } else if (defsRunning) {
-        defsRunning = false;
-        if (rippleTimer) { window.clearInterval(rippleTimer); rippleTimer = null; }
-      }
-
       if (heroTitle) {
         heroTitle.style.transform = 'translate3d(0,' + (heroP * -26) + 'px,0)';
         heroTitle.style.opacity = String(clamp(1 - heroP * 1.15, 0, 1));
@@ -273,22 +209,6 @@
     if (!ticking) {
       ticking = true;
       window.requestAnimationFrame(update);
-    }
-  }
-
-  var rippleTimer = null;
-  var rippleT0 = 0;
-
-  function stepRipple() {
-    if (!rippleNoise.length) return;
-    var now = Date.now();
-    if (!rippleT0) rippleT0 = now;
-    var phase = ((now - rippleT0) % 21000) / 21000;
-    var k = (1 - Math.cos(phase * 2 * Math.PI)) / 2;   /* 0 -> 1 -> 0, no turnaround */
-    for (var i = 0; i < rippleNoise.length; i++) {
-      var f = rippleBase[i];
-      rippleNoise[i].setAttribute('baseFrequency',
-        (f[0] + (f[2] - f[0]) * k).toFixed(5) + ' ' + (f[1] + (f[3] - f[1]) * k).toFixed(5));
     }
   }
 

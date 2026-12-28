@@ -208,15 +208,6 @@ a { color: inherit; text-decoration: none; }
    Hero
    -------------------------------------------------------------------------- */
 
-/* The filter definitions are a zero-size, out-of-flow SVG: without this it is an
-   inline box and pushes the whole page down by one line box. */
-.hero__defs {
-  position: absolute;
-  width: 0;
-  height: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
 
 .hero {
   position: relative;
@@ -331,35 +322,7 @@ a { color: inherit; text-decoration: none; }
   }
 }
 
-.hero__layer-inner {
-  position: absolute;
-  inset: 0;
-  background-repeat: no-repeat;
-  background-position: 50% 55%;
-  background-size: cover;
-  -webkit-mask-image: url("../img/water-m.png");
-  mask-image: url("../img/water-m.png");
-  -webkit-mask-size: cover;
-  mask-size: cover;
-  -webkit-mask-position: 50% 55%;
-  mask-position: 50% 55%;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  /* The photograph under this copy carries brightness(0.78) contrast(1.05)
-     saturate(0.85). The copy has to match it exactly or the masked region shows
-     up as a brighter rectangle of the same picture. */
-  -webkit-filter: url(#waterRippleM) brightness(0.78) contrast(1.05) saturate(0.85);
-  filter: url(#waterRippleM) brightness(0.78) contrast(1.05) saturate(0.85);
-}
 
-@media (min-width: 720px) {
-  .hero__layer-inner {
-    -webkit-mask-image: url("../img/water-w.png");
-    mask-image: url("../img/water-w.png");
-    -webkit-filter: url(#waterRippleW) brightness(0.78) contrast(1.05) saturate(0.85);
-    filter: url(#waterRippleW) brightness(0.78) contrast(1.05) saturate(0.85);
-  }
-}
 
 /* Light breath: one soft glow that swells and drifts. Transform and opacity only. */
 .hero__breathe {
@@ -382,7 +345,6 @@ a { color: inherit; text-decoration: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero__layer-inner,
   .hero__breathe { animation: none; }
 }
 
